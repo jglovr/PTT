@@ -438,6 +438,25 @@ export function startJazzMusic() {
     carrier.stop(stopAt);
     chiff.stop(t + 0.03);
     if (vib) vib.stop(stopAt);
+
+    // Explicitly disconnect voice subgraph on end to prevent Web Audio node leaks over long streams
+    carrier.onended = () => {
+      try {
+        carrier.disconnect();
+        modulator.disconnect();
+        modGain.disconnect();
+        chiff.disconnect();
+        chiffBP.disconnect();
+        chiffAmp.disconnect();
+        bodyEQ.disconnect();
+        lpf.disconnect();
+        vca.disconnect();
+        pan.disconnect();
+        if (vib) vib.disconnect();
+      } catch {
+        // ignore
+      }
+    };
   }
 
   function releaseSustainedPianoVoices(rawTime) {
@@ -535,6 +554,23 @@ export function startJazzMusic() {
     carA.stop(stopAt);
     carB.stop(stopAt);
 
+    carA.onended = () => {
+      try {
+        carA.disconnect();
+        carB.disconnect();
+        carBMix.disconnect();
+        modBody.disconnect();
+        modBodyGain.disconnect();
+        modHammer.disconnect();
+        modHammerGain.disconnect();
+        lpf.disconnect();
+        vca.disconnect();
+        pan.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+
     if (!staccato) {
       activePianoVoices.push({ vca, end: stopAt });
       if (activePianoVoices.length > 26) activePianoVoices.shift();
@@ -579,6 +615,18 @@ export function startJazzMusic() {
     click.start(t, rand(0, 1));
     osc.stop(t + 0.26);
     click.stop(t + 0.022);
+
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        amp.disconnect();
+        click.disconnect();
+        clickLP.disconnect();
+        clickGain.disconnect();
+      } catch {
+        // ignore
+      }
+    };
   }
 
   function playSnare(rawTime, velocity = 0.76, mode = 'full') {
@@ -607,6 +655,16 @@ export function startJazzMusic() {
       o2.start(t);
       o1.stop(t + 0.055);
       o2.stop(t + 0.055);
+      o1.onended = () => {
+        try {
+          o1.disconnect();
+          o2.disconnect();
+          g.disconnect();
+          pan.disconnect();
+        } catch {
+          // ignore
+        }
+      };
       return;
     }
 
@@ -654,6 +712,21 @@ export function startJazzMusic() {
     body1.stop(t + 0.095);
     body2.stop(t + 0.095);
     noise.stop(t + wireDecay + 0.02);
+
+    noise.onended = () => {
+      try {
+        body1.disconnect();
+        body2.disconnect();
+        bodyAmp.disconnect();
+        noise.disconnect();
+        hp.disconnect();
+        lp.disconnect();
+        wireAmp.disconnect();
+        pan.disconnect();
+      } catch {
+        // ignore
+      }
+    };
   }
 
   function playTom(rawTime, baseHz = 135, velocity = 0.74) {
@@ -676,6 +749,16 @@ export function startJazzMusic() {
     osc.connect(amp).connect(pan).connect(drumsBus);
     osc.start(t);
     osc.stop(t + 0.23);
+
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        amp.disconnect();
+        pan.disconnect();
+      } catch {
+        // ignore
+      }
+    };
   }
 
   function playCymbal(rawTime, velocity = 0.5, kind = 'closed') {
@@ -730,13 +813,14 @@ export function startJazzMusic() {
     metalAmp.gain.linearRampToValueAtTime(mPeak, t + 0.002);
     metalAmp.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.78);
 
-    ratios.forEach((f) => {
+    const metalOscs = ratios.map((f) => {
       const o = audioCtx.createOscillator();
       o.type = 'square';
       o.frequency.value = f * 4;
       o.connect(metalHP);
       o.start(t);
       o.stop(t + dur);
+      return o;
     });
 
     metalHP.connect(metalAmp).connect(outGain);
@@ -745,6 +829,22 @@ export function startJazzMusic() {
 
     noise.start(t, rand(0, 1));
     noise.stop(t + dur + 0.02);
+
+    noise.onended = () => {
+      if (activeOpenHatGain === outGain) activeOpenHatGain = null;
+      try {
+        for (const o of metalOscs) o.disconnect();
+        metalHP.disconnect();
+        metalAmp.disconnect();
+        noise.disconnect();
+        hp.disconnect();
+        nAmp.disconnect();
+        outGain.disconnect();
+        pan.disconnect();
+      } catch {
+        // ignore
+      }
+    };
   }
 
   function buildPianoVoicing(rootPC, pcs) {
@@ -1047,14 +1147,24 @@ export function startJazzMusic() {
   }
 
   function schedulerTick() {
-    if (!state.isPlaying || !audioCtx || audioCtx.state !== 'running') return;
+    if (!state.isPlaying || !audioCtx) return;
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+      return;
+    }
+    if (audioCtx.state !== 'running') return;
+
     // Generous 260ms lookahead prevents timing jitter or hiccups under WebGL load
     const lookahead = 0.26;
     if (state.nextStepTime < audioCtx.currentTime - 0.15) {
       state.nextStepTime = audioCtx.currentTime + 0.06;
     }
     while (state.nextStepTime < audioCtx.currentTime + lookahead) {
-      scheduleStep(state.step, state.nextStepTime);
+      try {
+        scheduleStep(state.step, state.nextStepTime);
+      } catch {
+        // Keep scheduler alive even if a single voice throws
+      }
       advanceStep();
     }
   }
