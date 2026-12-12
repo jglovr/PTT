@@ -151,7 +151,8 @@ const feedbackCombineFrag = /* glsl */ `
       step(0.0, fbUv.y) * step(fbUv.y, 1.0);
 
     vec3 prev = mix(brandPurple, sampleHazy(clamp(fbUv, 0.0, 1.0), texel), inBounds);
-    float effDecay = mix(0.24, uDecay, uFeedbackMix);
+    // Accelerate feedback decay as feedbackMix drops so old ghosts never linger into the next act
+    float effDecay = mix(0.45, uDecay, uFeedbackMix * uFeedbackMix);
     vec3 fbBg = mix(prev, brandPurple, effDecay);
 
     vec3 outCol = mix(fbBg, stage.rgb, stage.a);
@@ -760,6 +761,7 @@ async function init() {
   let heroScale = 1.0;
   let heroTilt = 0.0;
   let feedbackMix = 0.0;
+  let stampsOpacity = 0.0;
   let cameraZoom = 1.0;
 
   let fbAccum = 0;
@@ -876,6 +878,7 @@ async function init() {
     let tgtHeroEcho = 1.0;
     let tgtHeroScale = baseTextScale;
     let tgtFbMix = 0.0;
+    let tgtStampsOp = 0.0;
     let tgtCamZoom = 1.0;
     let isDvdActive = false;
     let isBigFeedbackHero = false;
@@ -884,9 +887,9 @@ async function init() {
     if (act.id === 'repeatrand') {
       tgtRepeatOp = 1.0;
       if (inHandoff) {
-        // Incoming Hero fades in overtop of the exact matched tile first, then grid dissolves underneath
+        // Incoming Hero fades in overtop of the exact matched tile, old repeat fades cleanly to 0
         tgtHeroOp = smoothstep01(handoffT * 1.8);
-        tgtRepeatOp = 1.0 - smoothstep01((handoffT - 0.25) / 0.75);
+        tgtRepeatOp = 1.0 - smoothstep01((handoffT - 0.15) / 0.72);
         tgtHeroScale = THREE.MathUtils.lerp(
           getTileMatchScale(currentPhraseIdx, repeatZoom),
           baseTextScale,
@@ -900,18 +903,22 @@ async function init() {
       tgtHeroScale = baseTextScale;
       isDvdActive = true;
       if (inHandoff) {
-        // Smoothly begin popup stamping during final stretch into Trail act
         tgtHeroEcho = THREE.MathUtils.lerp(1.0, 0.35, handoffT);
-        if (handoffT > 0.5) stampingEnabled = true;
+        if (handoffT > 0.5) {
+          stampingEnabled = true;
+          tgtStampsOp = smoothstep01((handoffT - 0.5) / 0.5);
+        }
       }
     } else if (act.id === 'trail') {
       tgtHeroOp = 1.0;
       tgtHeroEcho = 0.35;
       tgtHeroScale = baseTextScale;
+      tgtStampsOp = 1.0;
       isDvdActive = !inHandoff;
       stampingEnabled = !inHandoff;
       if (inHandoff) {
-        // Smoothly expand lead text to massive hero & ramp up optical video feedback
+        // Fade out all old popup stamps cleanly during transition into Feedback
+        tgtStampsOp = 1.0 - smoothstep01(handoffT * 1.35);
         tgtHeroScale = THREE.MathUtils.lerp(baseTextScale, baseTextScale * 3.15, handoffT);
         tgtHeroEcho = (1.0 - handoffT) * 0.35;
         tgtFbMix = smoothstep01(handoffT);
@@ -924,13 +931,12 @@ async function init() {
       tgtFbMix = 1.0;
       isBigFeedbackHero = true;
       if (inHandoff) {
-        // Smoothly settle scale to match the exact step-and-repeat tile, decay feedback, fade repeat OVERTOP
         const matchScale = getTileMatchScale(currentPhraseIdx, 0.65);
         tgtHeroScale = THREE.MathUtils.lerp(baseTextScale * 3.15, matchScale, smoothstep01(handoffT * 1.15));
-        tgtFbMix = 1.0 - smoothstep01(handoffT * 1.1);
-        tgtRepeatOp = smoothstep01((handoffT - 0.35) / 0.65);
-        tgtRepeatEcho = smoothstep01((handoffT - 0.45) / 0.55);
-        tgtHeroOp = 1.0 - smoothstep01((handoffT - 0.65) / 0.35);
+        tgtFbMix = 1.0 - smoothstep01(handoffT * 1.35);
+        tgtRepeatOp = smoothstep01((handoffT - 0.25) / 0.65);
+        tgtRepeatEcho = smoothstep01((handoffT - 0.35) / 0.55);
+        tgtHeroOp = 1.0 - smoothstep01((handoffT - 0.45) / 0.45);
       }
     } else if (act.id === 'hybrid-repeat-echo') {
       tgtRepeatOp = 1.0;
@@ -947,9 +953,8 @@ async function init() {
       tgtRepeatZoom = 0.72;
       tgtFbMix = 1.0;
       if (inHandoff) {
-        // Hero locks to closest tile, fades in OVERTOP, then repeat grid dissolves into feedback comet
         tgtHeroOp = smoothstep01(handoffT * 1.8);
-        tgtRepeatOp = 1.0 - smoothstep01((handoffT - 0.25) / 0.75);
+        tgtRepeatOp = 1.0 - smoothstep01((handoffT - 0.15) / 0.72);
         tgtHeroScale = THREE.MathUtils.lerp(
           getTileMatchScale(currentPhraseIdx, repeatZoom),
           baseTextScale * 1.12,
@@ -962,26 +967,28 @@ async function init() {
       tgtHeroEcho = 0.5;
       tgtHeroScale = baseTextScale * 1.12;
       tgtFbMix = 0.92;
+      tgtStampsOp = 1.0;
       isDvdActive = !inHandoff;
       stampingEnabled = !inHandoff;
       if (inHandoff) {
-        // Settle scale to exact repeat tile size, decay feedback, bring repeat OVERTOP aligned on hero
         const matchScale = getTileMatchScale(currentPhraseIdx, 0.65);
         tgtHeroScale = THREE.MathUtils.lerp(baseTextScale * 1.12, matchScale, smoothstep01(handoffT * 1.2));
-        tgtFbMix = (1.0 - smoothstep01(handoffT * 1.15)) * 0.92;
-        tgtRepeatOp = smoothstep01((handoffT - 0.32) / 0.68);
-        tgtHeroOp = 1.0 - smoothstep01((handoffT - 0.65) / 0.35);
+        tgtStampsOp = 1.0 - smoothstep01(handoffT * 1.35);
+        tgtFbMix = (1.0 - smoothstep01(handoffT * 1.35)) * 0.92;
+        tgtRepeatOp = smoothstep01((handoffT - 0.25) / 0.65);
+        tgtHeroOp = 1.0 - smoothstep01((handoffT - 0.45) / 0.45);
       }
     }
 
-    // Smoothly interpolate visual parameters
+    // Smoothly interpolate visual parameters (fade-outs resolve cleanly to 0)
     repeatOpacity = THREE.MathUtils.lerp(repeatOpacity, tgtRepeatOp, lerpMed);
     repeatEchoMix = THREE.MathUtils.lerp(repeatEchoMix, tgtRepeatEcho, lerpSlow);
     repeatZoom = THREE.MathUtils.lerp(repeatZoom, tgtRepeatZoom, lerpSlow);
     heroOpacity = THREE.MathUtils.lerp(heroOpacity, tgtHeroOp, lerpMed);
     heroEchoMix = THREE.MathUtils.lerp(heroEchoMix, tgtHeroEcho, lerpSlow);
     heroScale = THREE.MathUtils.lerp(heroScale, tgtHeroScale, lerpSlow);
-    feedbackMix = THREE.MathUtils.lerp(feedbackMix, tgtFbMix, lerpSlow);
+    feedbackMix = THREE.MathUtils.lerp(feedbackMix, tgtFbMix, lerpMed);
+    stampsOpacity = THREE.MathUtils.lerp(stampsOpacity, tgtStampsOp, lerpMed);
     cameraZoom = THREE.MathUtils.lerp(cameraZoom, tgtCamZoom, lerpSlow);
 
     stageCamera.zoom = cameraZoom;
@@ -1104,16 +1111,17 @@ async function init() {
       uniforms.uOpacity.value = cfg.baseOp * heroOpacity * echoWeight;
     }
 
-    // --- 5. Age & Fade Popup Stamps ---
+    // --- 5. Age & Fade Popup Stamps (clear cleanly once global stamp opacity hits 0) ---
     for (let i = 0; i < MAX_STAMPS; i++) {
       const slot = stampPool[i];
       if (!slot.active) continue;
       slot.age += rawDt;
-      if (slot.age >= STAMP_LIFETIME) {
+      if (slot.age >= STAMP_LIFETIME || stampsOpacity < 0.008) {
         slot.active = false;
         slot.mesh.visible = false;
       } else {
         slot.uniforms.uFade.value = 1.0 - slot.age / STAMP_LIFETIME;
+        slot.uniforms.uGlobalOpacity.value = stampsOpacity;
       }
     }
     if (stampSeq > 9_000_000) stampSeq = 0;

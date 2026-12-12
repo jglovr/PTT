@@ -136,8 +136,8 @@ const feedbackCombineFrag = /* glsl */ `
       step(0.0, fbUv.y) * step(fbUv.y, 1.0);
 
     vec3 prev = mix(brandPurple, sampleHazy(clamp(fbUv, 0.0, 1.0), texel), inBounds);
-    // When feedbackMix drops toward 0, accelerate decay cleanly back to #5e17eb
-    float effDecay = mix(0.24, uDecay, uFeedbackMix);
+    // Accelerate decay as feedbackMix drops so old feedback ghosts vanish cleanly
+    float effDecay = mix(0.45, uDecay, uFeedbackMix * uFeedbackMix);
     vec3 fbBg = mix(prev, brandPurple, effDecay);
 
     // Composite fresh crisp stage graphics over the receding hazy feedback
@@ -610,6 +610,7 @@ async function init() {
   let heroEchoMix = 1.0;
   let heroScaleMul = 1.0;
   let feedbackMix = 0.0;
+  let stampsOpacity = 0.0;
   let cameraZoom = 1.0;
   let stampingEnabled = false;
 
@@ -663,19 +664,22 @@ async function init() {
     let tgtHeroEcho = 1.0;
     let tgtHeroScale = 1.0;
     let tgtFbMix = 0.0;
+    let tgtStampsOp = 0.0;
     let tgtCamZoom = 1.0;
     let isDvdActive = false;
     let isBigFeedbackHero = false;
     stampingEnabled = false;
 
+    const timeRemaining = ACTS[actIdx].duration - actTime;
+    const inHandoff = timeRemaining <= 8.0;
+    const handoffT = inHandoff ? Math.min(1, Math.max(0, 1.0 - timeRemaining / 8.0)) : 0.0;
+
     if (actId === 'repeatrand') {
       tgtRepeatOp = 1.0;
-      // In final 2.5s, smoothly zoom camera IN onto a single cluster & crossfade to isolated hero
-      if (actProgress > 0.78) {
-        const z = (actProgress - 0.78) / 0.22;
-        tgtCamZoom = 1.0 + z * 0.55;
-        tgtRepeatOp = 1.0 - z * 0.75;
-        tgtHeroOp = z;
+      if (inHandoff) {
+        tgtCamZoom = 1.0 + handoffT * 0.45;
+        tgtRepeatOp = Math.max(0, 1.0 - handoffT * 1.25);
+        tgtHeroOp = handoffT;
       }
     } else if (actId === 'dvd') {
       tgtHeroOp = 1.0;
@@ -686,18 +690,26 @@ async function init() {
       tgtHeroOp = 1.0;
       tgtHeroEcho = 0.35;
       tgtHeroScale = 1.0;
-      isDvdActive = true;
-      stampingEnabled = true;
+      tgtStampsOp = inHandoff ? Math.max(0, 1.0 - handoffT * 1.35) : 1.0;
+      isDvdActive = !inHandoff;
+      stampingEnabled = !inHandoff;
+      if (inHandoff) {
+        tgtHeroScale = THREE.MathUtils.lerp(1.0, 3.2, handoffT);
+        tgtFbMix = handoffT;
+        isBigFeedbackHero = true;
+      }
     } else if (actId === 'feedback') {
       tgtHeroOp = 1.0;
       tgtHeroEcho = 0.0;
       tgtHeroScale = 3.2; // massive bold hero
       tgtFbMix = 1.0;
       isBigFeedbackHero = true;
-      // Gently pull camera back near end to reveal the returning step-and-repeat wall
-      if (actProgress > 0.82) {
-        const z = (actProgress - 0.82) / 0.18;
-        tgtCamZoom = 1.0 - z * 0.18;
+      if (inHandoff) {
+        tgtCamZoom = 1.0 - handoffT * 0.18;
+        tgtFbMix = Math.max(0, 1.0 - handoffT * 1.35);
+        tgtHeroOp = Math.max(0, 1.0 - handoffT * 1.25);
+        tgtRepeatOp = handoffT;
+        tgtRepeatEcho = handoffT;
       }
     } else if (actId === 'hybrid-repeat-echo') {
       tgtRepeatOp = 1.0;
@@ -708,23 +720,24 @@ async function init() {
       tgtRepeatEcho = 0.4;
       tgtRepeatZoom = 0.72;
       tgtFbMix = 1.0;
-      if (actProgress > 0.80) {
-        const z = (actProgress - 0.80) / 0.20;
-        tgtCamZoom = 1.0 + z * 0.42;
-        tgtRepeatOp = 1.0 - z * 0.65;
+      if (inHandoff) {
+        tgtCamZoom = 1.0 + handoffT * 0.42;
+        tgtRepeatOp = Math.max(0, 1.0 - handoffT * 1.25);
+        tgtHeroOp = handoffT;
       }
     } else if (actId === 'hybrid-dvd-feedback-trail') {
       tgtHeroOp = 1.0;
       tgtHeroEcho = 0.5;
       tgtHeroScale = 1.12;
       tgtFbMix = 0.92;
-      isDvdActive = true;
-      stampingEnabled = true;
-      if (actProgress > 0.82) {
-        const z = (actProgress - 0.82) / 0.18;
-        tgtFbMix = (1.0 - z) * 0.92;
-        tgtHeroOp = 1.0 - z;
-        tgtRepeatOp = z;
+      tgtStampsOp = 1.0;
+      isDvdActive = !inHandoff;
+      stampingEnabled = !inHandoff;
+      if (inHandoff) {
+        tgtStampsOp = Math.max(0, 1.0 - handoffT * 1.35);
+        tgtFbMix = Math.max(0, 1.0 - handoffT * 1.35) * 0.92;
+        tgtHeroOp = Math.max(0, 1.0 - handoffT * 1.25);
+        tgtRepeatOp = handoffT;
       }
     }
 
@@ -735,7 +748,8 @@ async function init() {
     heroOpacity = THREE.MathUtils.lerp(heroOpacity, tgtHeroOp, lerpMed);
     heroEchoMix = THREE.MathUtils.lerp(heroEchoMix, tgtHeroEcho, lerpMed);
     heroScaleMul = THREE.MathUtils.lerp(heroScaleMul, tgtHeroScale, lerpSlow);
-    feedbackMix = THREE.MathUtils.lerp(feedbackMix, tgtFbMix, lerpSlow);
+    feedbackMix = THREE.MathUtils.lerp(feedbackMix, tgtFbMix, lerpMed);
+    stampsOpacity = THREE.MathUtils.lerp(stampsOpacity, tgtStampsOp, lerpMed);
     cameraZoom = THREE.MathUtils.lerp(cameraZoom, tgtCamZoom, lerpSlow);
 
     stageCamera.zoom = cameraZoom;
@@ -869,16 +883,17 @@ async function init() {
       uniforms.uOpacity.value = cfg.baseOp * heroOpacity * echoWeight;
     }
 
-    // --- 3. Age & Fade Popup Stamps ---
+    // --- 3. Age & Fade Popup Stamps (clear cleanly once global stamp opacity hits 0) ---
     for (let i = 0; i < MAX_STAMPS; i++) {
       const slot = stampPool[i];
       if (!slot.active) continue;
       slot.age += rawDt;
-      if (slot.age >= STAMP_LIFETIME) {
+      if (slot.age >= STAMP_LIFETIME || stampsOpacity < 0.008) {
         slot.active = false;
         slot.mesh.visible = false;
       } else {
         slot.uniforms.uFade.value = 1.0 - slot.age / STAMP_LIFETIME;
+        slot.uniforms.uGlobalOpacity.value = stampsOpacity;
       }
     }
     if (stampRenderOrder > 900_000_000) stampRenderOrder = 10;
