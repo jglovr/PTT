@@ -11,8 +11,8 @@ const SONG_DURATION_SEC = 60;
 // Exact default settings from jazz.html
 const DEFAULTS = {
   tempo: 90,
-  reverb: 0.52,
-  warmTone: 0.36,
+  reverb: 1.00,
+  warmTone: 0.80,
   master: 0.40,
   mix: { clarinet: 0.85, piano: 0.85, drums: 0.84 },
 };
@@ -42,7 +42,8 @@ const DEGREE_LIBRARY = {
 
 const SONGBOOK = [
   {
-    keyPC: 9, swing: 42, drumGroove: 'pineapple', bassGroove: 'bounce', anchorIdx: 5,
+    keyPC: 9, mod1: 3, bridgeMod: 5, climaxMod: 2,
+    swing: 42, drumGroove: 'pineapple', bassGroove: 'bounce', anchorIdx: 5,
     chartA: ['I69', 'VI7b13', 'ii9', 'V13'],
     chartB: ['IVmaj9', 'ivm6', 'iii9', 'VI7b13'],
     themeA: [
@@ -62,7 +63,8 @@ const SONGBOOK = [
     ],
   },
   {
-    keyPC: 0, swing: 26, drumGroove: 'fusion', bassGroove: 'bounce', anchorIdx: 6,
+    keyPC: 0, mod1: 3, bridgeMod: 8, climaxMod: 2,
+    swing: 26, drumGroove: 'fusion', bassGroove: 'bounce', anchorIdx: 6,
     chartA: ['Imaj9', 'bIIImaj9', 'bVImaj9', 'V13sus'],
     chartB: ['iii9', 'VI7b13', 'ii9', 'V13'],
     themeA: [
@@ -82,7 +84,8 @@ const SONGBOOK = [
     ],
   },
   {
-    keyPC: 5, swing: 48, drumGroove: 'sitcom', bassGroove: 'walk', anchorIdx: 5,
+    keyPC: 5, mod1: 2, bridgeMod: 5, climaxMod: 1,
+    swing: 48, drumGroove: 'sitcom', bassGroove: 'walk', anchorIdx: 5,
     chartA: ['I69', 'sharpIdim', 'ii9', 'V13'],
     chartB: ['iii9', 'VI7b13', 'II13', 'V13'],
     themeA: [
@@ -101,7 +104,8 @@ const SONGBOOK = [
     ],
   },
   {
-    keyPC: 3, swing: 16, drumGroove: 'bossa', bassGroove: 'bossa', anchorIdx: 5,
+    keyPC: 3, mod1: 4, bridgeMod: 5, climaxMod: 2,
+    swing: 16, drumGroove: 'bossa', bassGroove: 'bossa', anchorIdx: 5,
     chartA: ['Imaj9', 'vi9', 'ii9', 'V13sus'],
     chartB: ['IVmaj9', 'bVII13', 'iii9', 'VI7b13'],
     themeA: [
@@ -119,7 +123,8 @@ const SONGBOOK = [
     ],
   },
   {
-    keyPC: 10, swing: 45, drumGroove: 'sitcom', bassGroove: 'walk', anchorIdx: 5,
+    keyPC: 10, mod1: 3, bridgeMod: 5, climaxMod: 2,
+    swing: 45, drumGroove: 'sitcom', bassGroove: 'walk', anchorIdx: 5,
     chartA: ['I69', 'VI7b13', 'ii9', 'V13'],
     chartB: ['sharpIVm7b5', 'ivm6', 'iii9', 'VI7b13'],
     themeA: [
@@ -138,7 +143,8 @@ const SONGBOOK = [
     ],
   },
   {
-    keyPC: 2, swing: 38, drumGroove: 'funk', bassGroove: 'bounce', anchorIdx: 4,
+    keyPC: 2, mod1: 3, bridgeMod: 7, climaxMod: 1,
+    swing: 38, drumGroove: 'funk', bassGroove: 'bounce', anchorIdx: 4,
     chartA: ['vi9', 'II13', 'Imaj9', 'VI7b13'],
     chartB: ['IVmaj9', 'III7b9', 'vi9', 'II13'],
     themeA: [
@@ -157,7 +163,8 @@ const SONGBOOK = [
     ],
   },
   {
-    keyPC: 7, swing: 44, drumGroove: 'sitcom', bassGroove: 'walk', anchorIdx: 5,
+    keyPC: 7, mod1: 5, bridgeMod: 3, climaxMod: 2,
+    swing: 44, drumGroove: 'sitcom', bassGroove: 'walk', anchorIdx: 5,
     chartA: ['Imaj9', 'I7', 'IVmaj9', 'ivm6'],
     chartB: ['iii9', 'VI7b13', 'ii9', 'V13'],
     themeA: [
@@ -175,7 +182,8 @@ const SONGBOOK = [
     ],
   },
   {
-    keyPC: 8, swing: 24, drumGroove: 'fusion', bassGroove: 'bossa', anchorIdx: 5,
+    keyPC: 8, mod1: 4, bridgeMod: 5, climaxMod: 2,
+    swing: 24, drumGroove: 'fusion', bassGroove: 'bossa', anchorIdx: 5,
     chartA: ['Imaj9', 'vi9', 'ii9', 'V13'],
     chartB: ['iii9', 'VI7b13', 'ii9', 'bII13'],
     themeA: [
@@ -753,19 +761,57 @@ export function startJazzMusic() {
     return raw.sort((a, b) => a - b);
   }
 
-  function resolveChord(degName, keyPC) {
+  function resolveChord(degName, keyPC, melodyLift = 0) {
     const def = DEGREE_LIBRARY[degName] || DEGREE_LIBRARY.Imaj9;
-    const rootPC = (keyPC + def.off) % 12;
+    const rootPC = ((keyPC + def.off) % 12 + 12) % 12;
     let bassMidi = 36 + rootPC;
     if (bassMidi > 47) bassMidi -= 12;
     const voicing = buildPianoVoicing(rootPC, def.pcs);
+    const lowM = 55 + clamp(melodyLift, 0, 4);
+    const highM = 76 + clamp(melodyLift, 0, 4);
     const scaleNotes = [];
-    for (let m = 55; m <= 76; m++) {
+    for (let m = lowM; m <= highM; m++) {
       const rel = ((m - rootPC) % 12 + 12) % 12;
       if (def.scale.includes(rel)) scaleNotes.push(m);
     }
     const chordTonePCs = def.tones.map((t) => (rootPC + t) % 12);
     return { rootPC, bassMidi, voicing, scaleNotes, chordTonePCs };
+  }
+
+  function getSongBarPlan(song, barIdx) {
+    const chapter = Math.floor(barIdx / 4);
+    const slotInChart = ((barIdx % 4) + 4) % 4;
+    const phase = chapter >= 4 ? 4 : (chapter % 5);
+
+    let semis = 0;
+    let activeChart = song.chartA;
+    let mode = 'themeA';
+    let melodyLift = 0;
+
+    if (phase === 1) {
+      semis = song.mod1;
+      activeChart = song.chartA;
+      mode = 'themeA';
+      melodyLift = Math.min(3, semis);
+    } else if (phase === 2) {
+      semis = song.bridgeMod;
+      activeChart = song.chartB;
+      mode = 'themeB';
+      melodyLift = 1;
+    } else if (phase === 3) {
+      semis = 0;
+      activeChart = song.chartA;
+      mode = 'solo';
+      melodyLift = 0;
+    } else if (phase === 4) {
+      semis = song.climaxMod;
+      activeChart = song.chartA;
+      mode = 'themeA';
+      melodyLift = clamp(semis, 1, 3);
+    }
+
+    const keyPC = ((song.keyPC + semis) % 12 + 12) % 12;
+    return { keyPC, activeChart, slotInChart, mode, melodyLift };
   }
 
   function mapDegreeToClarinet(song, chord, degOffset, snapToChordTone) {
@@ -814,38 +860,51 @@ export function startJazzMusic() {
     const song = SONGBOOK[state.songIndex];
     const secPer16th = 60 / DEFAULTS.tempo / 4;
     const barZeroIdx = Math.max(0, state.barsInCurrentSong - 1);
-    const posIn16 = ((barZeroIdx % 16) + 16) % 16;
-    const isBridge = posIn16 >= 8 && posIn16 < 12;
-    const isSolo = posIn16 >= 12;
-    const activeChart = isBridge ? song.chartB : song.chartA;
-    const slotInChart = posIn16 % 4;
+    const plan = getSongBarPlan(song, barZeroIdx);
+    const nextPlan = getSongBarPlan(song, barZeroIdx + 1);
+    const slotInChart = plan.slotInChart;
+    const isModulatingNextBar = nextPlan.keyPC !== plan.keyPC;
+    const isBridge = plan.mode === 'themeB';
+    const isSolo = plan.mode === 'solo';
 
-    const chord = resolveChord(activeChart[slotInChart], song.keyPC);
-    const nextChord = resolveChord(activeChart[(slotInChart + 1) % 4], song.keyPC);
+    const inPivotWindow = isModulatingNextBar && stepInBar >= 8;
+    const chord = inPivotWindow
+      ? resolveChord('V13', nextPlan.keyPC, nextPlan.melodyLift)
+      : resolveChord(plan.activeChart[slotInChart], plan.keyPC, plan.melodyLift);
+    const nextChord = isModulatingNextBar && stepInBar < 8
+      ? resolveChord('V13', nextPlan.keyPC, nextPlan.melodyLift)
+      : resolveChord(nextPlan.activeChart[nextPlan.slotInChart], nextPlan.keyPC, nextPlan.melodyLift);
 
-    // End-of-8-Bar Ensemble Hit & Auto-Fill
-    if ((posIn16 === 7 || posIn16 === 15) && stepInBar >= 8) {
+    // Key-Change Pivot Setup & Turnaround Fill (every 4-bar key modulation)
+    if (inPivotWindow) {
       if (stepInBar === 8) {
+        releaseSustainedPianoVoices(time - 0.012);
         playKick(time, 0.90);
         playSnare(time, 0.84, 'full');
-        playCymbal(time, 0.70, 'open');
-        playFMPiano(chord.bassMidi, time, secPer16th * 3, 0.88, true);
-        playPianoChord(chord.voicing, time, secPer16th * 3, 0.80, true, 0.006);
-        playFMClarinet(mapDegreeToClarinet(song, chord, 4, true), time, secPer16th * 3.2, 0.86, false);
+        playCymbal(time, 0.68, 'open');
+        playFMPiano(chord.bassMidi, time, secPer16th * 4.5, 0.90, false);
+        playPianoChord(chord.voicing, time + 0.005, secPer16th * 4.5, 0.82, false, 0.008);
+        playFMClarinet(mapDegreeToClarinet(song, chord, 2, true), time, secPer16th * 3.5, 0.85, false);
       }
-      if (stepInBar === 11) playSnare(time, 0.58, 'full');
-      if (stepInBar === 12) playTom(time, 162, 0.74);
+      if (stepInBar === 11) playSnare(time, 0.56, 'full');
+      if (stepInBar === 12) {
+        playTom(time, 162, 0.74);
+        playFMClarinet(mapDegreeToClarinet(song, chord, 3, false), time, secPer16th * 1.8, 0.78, false);
+      }
       if (stepInBar === 13) playTom(time, 126, 0.78);
-      if (stepInBar === 14) playTom(time, 94, 0.82);
+      if (stepInBar === 14) {
+        playTom(time, 94, 0.82);
+        playFMClarinet(mapDegreeToClarinet(song, chord, 4, true), time, secPer16th * 1.8, 0.84, false);
+      }
       if (stepInBar === 15) {
-        playKick(time, 0.80);
-        playSnare(time, 0.86, 'full');
+        playKick(time, 0.82);
+        playSnare(time, 0.88, 'full');
       }
       return;
     }
 
     // Drums
-    if (barZeroIdx % 8 === 0 && stepInBar === 0) playCymbal(time, 0.65, 'crash');
+    if (slotInChart === 0 && stepInBar === 0) playCymbal(time, 0.65, 'crash');
 
     if (song.drumGroove === 'bossa') {
       if (stepInBar % 2 === 0) playCymbal(time, stepInBar % 4 === 0 ? 0.46 : 0.32, 'closed');
