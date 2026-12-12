@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Water Sprite — Endless Clarinet, Piano &amp; Drums Jazz Generator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-deep: #070b18;
+      --bg-mid: #0d1630;
+      --panel-bg: rgba(11, 18, 38, 0.72);
+      --panel-border: rgba(130, 198, 255, 0.18);
+      --text-primary: #eef6ff;
+      --text-secondary: #9bb4d4;
+      --text-muted: #6c84a8;
+      --accent-aqua: #5eead4;
+      --accent-sky: #60a5fa;
+      --accent-gold: #fbbf24;
+      --accent-violet: #a78bfa;
+      --track-bg: rgba(148, 179, 219, 0.28);
+      --focus-ring: #7dd3fc;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 20% 15%, #132248 0%, var(--bg-deep) 60%, #050711 100%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      accent-color: var(--accent-aqua);
+      overflow-x: hidden;
+    }
+
+    #visualizer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: clamp(1rem, 3vw, 2.25rem);
+    }
+
+    .studio-card {
+      width: min(100%, 760px);
+      background: var(--panel-bg);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-lg);
+      padding: clamp(1.25rem, 3vw, 2rem);
+      box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1.45rem, 3vw, 1.95rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(110deg, #f8fafc 10%, #7dd3fc 52%, #5eead4 95%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      margin: 0.3rem 0 0;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .transport-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      transition: transform 140ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.72rem 1.35rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #04121f;
+      background: linear-gradient(135deg, var(--accent-aqua), var(--accent-sky));
+      box-shadow: 0 8px 24px rgba(94, 234, 212, 0.25);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 28px rgba(94, 234, 212, 0.36);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary[aria-pressed="true"] {
+      background: linear-gradient(135deg, #fde68a, var(--accent-gold));
+      box-shadow: 0 8px 24px rgba(251, 191, 36, 0.28);
+    }
+
+    .btn-secondary {
+      padding: 0.68rem 1.05rem;
+      font-size: 0.86rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      background: rgba(148, 179, 219, 0.12);
+      border-color: rgba(148, 179, 219, 0.24);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(148, 179, 219, 0.2);
+      border-color: rgba(125, 211, 252, 0.42);
+    }
+
+    .status-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .readout {
+      background: rgba(6, 11, 25, 0.58);
+      border: 1px solid rgba(148, 179, 219, 0.14);
+      border-radius: var(--radius-md);
+      padding: 0.75rem 0.95rem;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .readout-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .readout-value {
+      font-family: var(--font-mono);
+      font-size: 1.12rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .readout-value.chord {
+      color: var(--accent-aqua);
+      font-size: 1.28rem;
+    }
+
+    .beat-dots {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 0.18rem;
+    }
+
+    .beat-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(148, 179, 219, 0.25);
+      transition: transform 90ms ease, background-color 90ms ease, box-shadow 90ms ease;
+    }
+
+    .beat-dot.active {
+      background: var(--accent-aqua);
+      transform: scale(1.25);
+      box-shadow: 0 0 10px rgba(94, 234, 212, 0.85);
+    }
+
+    .beat-dot.accent.active {
+      background: var(--accent-gold);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.9);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .control-panel {
+      background: rgba(6, 11, 25, 0.46);
+      border: 1px solid rgba(148, 179, 219, 0.13);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.1rem;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .slider-row {
+      display: grid;
+      gap: 0.15rem;
+    }
+
+    .slider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+    }
+
+    .slider-label-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .inst-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      transition: transform 100ms ease, box-shadow 100ms ease;
+    }
+
+    .inst-dot.clarinet { background: var(--accent-aqua); }
+    .inst-dot.piano { background: var(--accent-sky); }
+    .inst-dot.drums { background: var(--accent-gold); }
+
+    .inst-dot.pulse {
+      transform: scale(1.55);
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .slider-value {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      min-width: 3.4rem;
+      text-align: right;
+    }
+
+    .mute-btn {
+      padding: 0.16rem 0.52rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      background: rgba(148, 179, 219, 0.1);
+      border-color: rgba(148, 179, 219, 0.2);
+    }
+
+    .mute-btn[aria-pressed="true"] {
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+
+    /* Native range slider styling following Modern Web Guidance */
+    input[type="range"] {
+      --slider-track-size: 0.42rem;
+      --slider-thumb-size: 1.05rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: var(--track-bg);
+      --slider-fill-color: var(--accent-aqua);
+      --slider-thumb-color: #f8fafc;
+      --slider-direction: to right;
+      --attr-min: attr(min type(<number>), 0);
+      --attr-max: attr(max type(<number>), 100);
+      --control-value: attr(value type(<number>), 50);
+      --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+      );
+
+      appearance: none;
+      inline-size: 100%;
+      block-size: 2rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].piano-slider {
+      --slider-fill-color: var(--accent-sky);
+    }
+
+    input[type="range"].drums-slider {
+      --slider-fill-color: var(--accent-gold);
+    }
+
+    input[type="range"].feel-slider {
+      --slider-fill-color: var(--accent-violet);
+    }
+
+    @supports not (opacity: progress(1, 0, 100)) {
+      input[type="range"] {
+        --slider-progress: calc(
+          (var(--control-value) - var(--attr-min)) /
+          (var(--attr-max) - var(--attr-min)) * 100%
+        );
+      }
+    }
+
+    /* WebKit / Blink */
+    input[type="range"]::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc(
+        (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+      );
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Firefox */
+    input[type="range"]::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 4px;
+      border-radius: 6px;
+    }
+
+    .footer-note {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(148, 179, 219, 0.12);
+      padding-top: 0.85rem;
+    }
+
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 0.12rem 0.42rem;
+      border-radius: 5px;
+      background: rgba(148, 179, 219, 0.14);
+      border: 1px solid rgba(148, 179, 219, 0.22);
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 520px) {
+      .transport-actions {
+        width: 100%;
+      }
+      .btn-primary {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="visualizer" aria-hidden="true"></canvas>
+
+  <main class="app-shell">
+    <section class="studio-card" aria-label="Water Sprite Endless Jazz Generator">
+      <header class="header">
+        <div class="title-group">
+          <h1>Water Sprite — Endless Trio</h1>
+          <p class="subtitle">
+            Infinite generative clarinet, piano &amp; drums jazz modeled after Himiko Kikuchi (1984)
+          </p>
+        </div>
+
+        <div class="transport-actions">
+          <button id="playBtn" class="btn-primary" type="button" aria-pressed="false">
+            <span id="playIcon" aria-hidden="true">▶</span>
+            <span id="playLabel">Play Forever</span>
+          </button>
+          <button id="reseedBtn" class="btn-secondary" type="button" title="Generate a fresh melodic motif and harmonic variation">
+            New Motif
+          </button>
+        </div>
+      </header>
+
+      <div class="status-strip" aria-live="polite">
+        <div class="readout">
+          <span class="readout-label">Harmony</span>
+          <span id="chordDisplay" class="readout-value chord">Cmaj9</span>
+        </div>
+        <div class="readout">
+          <span class="readout-label">Section</span>
+          <span id="sectionDisplay" class="readout-value">Water Sprite Theme</span>
+        </div>
+        <div class="readout">
+          <span class="readout-label">Bar / Groove</span>
+          <span id="barDisplay" class="readout-value">Bar 1 · 86 BPM</span>
+          <div class="beat-dots" aria-hidden="true">
+            <span class="beat-dot accent" data-beat="0"></span>
+            <span class="beat-dot" data-beat="1"></span>
+            <span class="beat-dot" data-beat="2"></span>
+            <span class="beat-dot" data-beat="3"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <section class="control-panel" aria-label="Trio Mixer">
+          <h2 class="panel-title">Trio Mix</h2>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span class="slider-label-wrap">
+                <span id="dotClarinet" class="inst-dot clarinet" aria-hidden="true"></span>
+                <label for="clarinetVol">Clarinet</label>
+                <button id="muteClarinet" class="mute-btn" type="button" aria-pressed="false" aria-label="Mute clarinet">On</button>
+              </span>
+              <span id="clarinetVolVal" class="slider-value">82%</span>
+            </div>
+            <input id="clarinetVol" type="range" min="0" max="100" value="82" aria-valuetext="82%" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span class="slider-label-wrap">
+                <span id="dotPiano" class="inst-dot piano" aria-hidden="true"></span>
+                <label for="pianoVol">Piano</label>
+                <button id="mutePiano" class="mute-btn" type="button" aria-pressed="false" aria-label="Mute piano">On</button>
+              </span>
+              <span id="pianoVolVal" class="slider-value">80%</span>
+            </div>
+            <input id="pianoVol" class="piano-slider" type="range" min="0" max="100" value="80" aria-valuetext="80%" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <span class="slider-label-wrap">
+                <span id="dotDrums" class="inst-dot drums" aria-hidden="true"></span>
+                <label for="drumsVol">Drums</label>
+                <button id="muteDrums" class="mute-btn" type="button" aria-pressed="false" aria-label="Mute drums">On</button>
+              </span>
+              <span id="drumsVolVal" class="slider-value">74%</span>
+            </div>
+            <input id="drumsVol" class="drums-slider" type="range" min="0" max="100" value="74" aria-valuetext="74%" />
+          </div>
+        </section>
+
+        <section class="control-panel" aria-label="Groove and Space">
+          <h2 class="panel-title">Groove &amp; Studio Space</h2>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <label for="tempoSlider">Tempo</label>
+              <span id="tempoVal" class="slider-value">86 BPM</span>
+            </div>
+            <input id="tempoSlider" class="feel-slider" type="range" min="72" max="112" value="86" aria-valuetext="86 BPM" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <label for="swingSlider">Fusion Swing</label>
+              <span id="swingVal" class="slider-value">28%</span>
+            </div>
+            <input id="swingSlider" class="feel-slider" type="range" min="0" max="60" value="28" aria-valuetext="28%" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <label for="reverbSlider">Studio Reverb</label>
+              <span id="reverbVal" class="slider-value">42%</span>
+            </div>
+            <input id="reverbSlider" class="feel-slider" type="range" min="0" max="100" value="42" aria-valuetext="42%" />
+          </div>
+        </section>
+      </div>
+
+      <footer class="footer-note">
+        <span>Pure Web Audio synthesis · Clarinet · Acoustic-Electric Piano · Jazz Fusion Drums</span>
+        <span>Press <kbd class="kbd">Space</kbd> to play / pause · <kbd class="kbd">N</kbd> for new motif</span>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. Musical Theory & Himiko Kikuchi "Water Sprite" (1984) Harmonic DNA
+      // =========================================================================
+      const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+      // Scales relative to root pitch class (semitones)
+      const SCALES = {
+        ionian:      [0, 2, 4, 5, 7, 9, 11],
+        lydian:      [0, 2, 4, 6, 7, 9, 11],
+        dorian:      [0, 2, 3, 5, 7, 9, 10],
+        mixolydian:  [0, 2, 4, 5, 7, 9, 10],
+        mixob13:     [0, 2, 4, 5, 7, 8, 10],
+        altered:     [0, 1, 3, 4, 6, 8, 10],
+        lydianDom:   [0, 2, 4, 6, 7, 9, 10],
+      };
+
+      // Chord definitions: root (0=C), bassNote MIDI, voicing MIDI (clustered C3-E5), scale, tones (pitch classes for clarinet targeting)
+      const CHORDS = {
+        Cmaj9:    { name: 'Cmaj9',     root: 0,  bass: 48, voicing: [52, 55, 59, 62, 67], scale: 'lydian',     tones: [0, 4, 7, 11, 2] },
+        Cmaj13:   { name: 'Cmaj13',    root: 0,  bass: 48, voicing: [52, 57, 59, 62, 67], scale: 'ionian',     tones: [0, 4, 7, 11, 9] },
+        A7b13:    { name: 'A7(b13)',   root: 9,  bass: 45, voicing: [55, 61, 65, 69],     scale: 'mixob13',    tones: [9, 1, 7, 5, 0] },
+        Am11:     { name: 'Am11',      root: 9,  bass: 45, voicing: [55, 59, 60, 62, 67], scale: 'dorian',     tones: [9, 0, 4, 7, 11] },
+        Dm9:      { name: 'Dm9',       root: 2,  bass: 50, voicing: [53, 57, 60, 64, 69], scale: 'dorian',     tones: [2, 5, 9, 0, 4] },
+        Dm11:     { name: 'Dm11',      root: 2,  bass: 50, voicing: [53, 55, 57, 60, 64], scale: 'dorian',     tones: [2, 5, 7, 0, 4] },
+        G13sus4:  { name: 'G13sus4',   root: 7,  bass: 43, voicing: [53, 57, 60, 64, 67], scale: 'mixolydian', tones: [7, 0, 2, 5, 9] },
+        G13:      { name: 'G13',       root: 7,  bass: 43, voicing: [53, 57, 59, 64, 67], scale: 'mixolydian', tones: [7, 11, 5, 9, 4] },
+        G7alt:    { name: 'G7alt',     root: 7,  bass: 43, voicing: [53, 56, 59, 63, 68], scale: 'altered',    tones: [7, 11, 5, 8, 3] },
+        Em9:      { name: 'Em9',       root: 4,  bass: 40, voicing: [55, 59, 62, 66, 71], scale: 'dorian',     tones: [4, 7, 11, 2, 6] },
+        Ebmaj9:   { name: 'Ebmaj9',    root: 3,  bass: 51, voicing: [55, 58, 62, 65, 70], scale: 'lydian',     tones: [3, 7, 10, 2, 5] },
+        Abmaj9:   { name: 'Abmaj9#11', root: 8,  bass: 44, voicing: [55, 58, 60, 62, 67], scale: 'lydian',     tones: [8, 0, 3, 7, 2] },
+        Fmaj9:    { name: 'Fmaj9#11',  root: 5,  bass: 41, voicing: [52, 55, 57, 60, 64], scale: 'lydian',     tones: [5, 9, 0, 4, 11] },
+        Fm9:      { name: 'Fm9',       root: 5,  bass: 41, voicing: [51, 55, 56, 60, 67], scale: 'dorian',     tones: [5, 8, 0, 3, 7] },
+        Bbmaj9:   { name: 'Bbmaj9#11', root: 10, bass: 46, voicing: [53, 57, 60, 64, 69], scale: 'lydian',     tones: [10, 2, 5, 9, 4] },
+        Db13:     { name: 'Db13#11',   root: 1,  bass: 49, voicing: [53, 58, 59, 63, 67], scale: 'lydianDom',  tones: [1, 5, 11, 7, 10] },
+        Gmaj9:    { name: 'Gmaj9',     root: 7,  bass: 43, voicing: [54, 57, 59, 62, 66], scale: 'lydian',     tones: [7, 11, 2, 6, 9] },
+        Bm11:     { name: 'Bm11',      root: 11, bass: 47, voicing: [54, 57, 59, 61, 64], scale: 'dorian',     tones: [11, 2, 6, 9, 4] },
+      };
+
+      // Multi-section Water Sprite inspired form (cycles endlessly with variations)
+      const SECTIONS = [
+        {
+          name: 'Water Sprite Theme',
+          clarinetDensity: 0.78,
+          pianoCascadeChance: 0.35,
+          drumEnergy: 0.72,
+          bars: [
+            ['Cmaj9'],
+            ['A7b13'],
+            ['Dm9'],
+            ['G13sus4', 'G13'],
+            ['Em9'],
+            ['A7b13'],
+            ['Dm9'],
+            ['G13sus4', 'G7alt'],
+          ],
+        },
+        {
+          name: 'Luminous Bridge',
+          clarinetDensity: 0.84,
+          pianoCascadeChance: 0.45,
+          drumEnergy: 0.82,
+          bars: [
+            ['Ebmaj9'],
+            ['Abmaj9'],
+            ['Dm11'],
+            ['G13'],
+            ['Fmaj9'],
+            ['Fm9'],
+            ['Em9', 'A7b13'],
+            ['Dm9', 'Db13'],
+          ],
+        },
+        {
+          name: 'Clarinet Drift',
+          clarinetDensity: 0.90,
+          pianoCascadeChance: 0.25,
+          drumEnergy: 0.78,
+          bars: [
+            ['Cmaj13'],
+            ['Gmaj9'],
+            ['Bbmaj9'],
+            ['Am11'],
+            ['Fmaj9'],
+            ['Em9'],
+            ['Dm9'],
+            ['G13sus4', 'G13'],
+          ],
+        },
+        {
+          name: 'Piano Cascade',
+          clarinetDensity: 0.38,
+          pianoCascadeChance: 0.82,
+          drumEnergy: 0.65,
+          bars: [
+            ['Cmaj9'],
+            ['Ebmaj9'],
+            ['Abmaj9'],
+            ['G13sus4'],
+            ['Fmaj9'],
+            ['Bm11', 'Em9'],
+            ['Dm11'],
+            ['G13', 'G7alt'],
+          ],
+        },
+      ];
+
+      // =========================================================================
+      // 2. Web Audio Studio Engine (Clarinet, Acoustic-Electric Piano, Jazz Drums)
+      // =========================================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let compressor = null;
+      let reverbNode = null;
+      let reverbSend = null;
+      let clarinetBus = null;
+      let pianoBus = null;
+      let drumsBus = null;
+      let clarinetWave = null;
+      let noiseBuffer = null;
+
+      const state = {
+        isPlaying: false,
+        tempo: 86,
+        swing: 0.28,
+        reverb: 0.42,
+        mix: { clarinet: 0.82, piano: 0.80, drums: 0.74 },
+        muted: { clarinet: false, piano: false, drums: false },
+
+        // Musical cursor (16th-note resolution: 16 steps per 4/4 bar)
+        step: 0,
+        barInSection: 0,
+        sectionIndex: 0,
+        totalBars: 0,
+        nextStepTime: 0,
+        schedulerId: null,
+
+        // Clarinet improviser state
+        lastClarinetMidi: 71, // B4
+        clarinetBusyUntilStep: 0,
+        motifIntervals: [2, 3, -1, 2, -2],
+        phraseBarsLeft: 2,
+        currentChord: CHORDS.Cmaj9,
+        currentSection: SECTIONS[0],
+      };
+
+      function createImpulseResponse(ctx, seconds = 1.9, decay = 2.6) {
+        const rate = ctx.sampleRate;
+        const length = Math.floor(rate * seconds);
+        const impulse = ctx.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            const t = i / length;
+            // Warm studio early reflections + silky diffused exponential tail
+            const env = Math.pow(1 - t, decay);
+            const early = i < rate * 0.045 ? (i % 197 === 0 ? 0.45 : 0.12) : 1.0;
+            data[i] = (Math.random() * 2 - 1) * env * early * 0.6;
+          }
+        }
+        return impulse;
+      }
+
+      function createNoiseBuffer(ctx, seconds = 2.0) {
+        const len = Math.floor(ctx.sampleRate * seconds);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        return buf;
+      }
+
+      function createClarinetWave(ctx) {
+        // Cylindrical closed-pipe woodwind spectrum: dominant odd harmonics, gentle warm evens
+        const real = new Float32Array(16);
+        const imag = new Float32Array(16);
+        const amps = [
+          0,
+          1.0,   // 1st (fundamental)
+          0.08,  // 2nd (subtle warmth)
+          0.62,  // 3rd (signature hollow woody clarinet resonance)
+          0.05,  // 4th
+          0.34,  // 5th
+          0.03,  // 6th
+          0.16,  // 7th
+          0.02,  // 8th
+          0.07,  // 9th
+          0.01,  // 10th
+          0.03,  // 11th
+          0.005, // 12th
+          0.015, // 13th
+          0.003, // 14th
+          0.008, // 15th
+        ];
+        for (let i = 1; i < amps.length; i++) {
+          imag[i] = amps[i];
+        }
+        return ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+      }
+
+      function initAudio() {
+        if (audioCtx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx();
+
+        // Master studio bus
+        compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -14;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 3.2;
+        compressor.attack.value = 0.006;
+        compressor.release.value = 0.18;
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.88;
+
+        // Warm 1984 Tokyo studio reverb bus
+        reverbNode = audioCtx.createConvolver();
+        reverbNode.buffer = createImpulseResponse(audioCtx, 1.85, 2.5);
+
+        const reverbTone = audioCtx.createBiquadFilter();
+        reverbTone.type = 'lowpass';
+        reverbTone.frequency.value = 4400;
+
+        reverbSend = audioCtx.createGain();
+        reverbSend.gain.value = state.reverb * 0.55;
+
+        reverbSend.connect(reverbNode);
+        reverbNode.connect(reverbTone);
+        reverbTone.connect(compressor);
+
+        // Instrument buses
+        clarinetBus = audioCtx.createGain();
+        pianoBus = audioCtx.createGain();
+        drumsBus = audioCtx.createGain();
+
+        const clarinetWet = audioCtx.createGain();
+        clarinetWet.gain.value = 0.72;
+        const pianoWet = audioCtx.createGain();
+        pianoWet.gain.value = 0.56;
+        const drumsWet = audioCtx.createGain();
+        drumsWet.gain.value = 0.24;
+
+        clarinetBus.connect(compressor);
+        clarinetBus.connect(clarinetWet).connect(reverbSend);
+
+        pianoBus.connect(compressor);
+        pianoBus.connect(pianoWet).connect(reverbSend);
+
+        drumsBus.connect(compressor);
+        drumsBus.connect(drumsWet).connect(reverbSend);
+
+        compressor.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        clarinetWave = createClarinetWave(audioCtx);
+        noiseBuffer = createNoiseBuffer(audioCtx, 2.0);
+
+        applyMixerLevels();
+      }
+
+      function applyMixerLevels() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        clarinetBus.gain.setTargetAtTime(state.muted.clarinet ? 0 : state.mix.clarinet * 0.85, now, 0.03);
+        pianoBus.gain.setTargetAtTime(state.muted.piano ? 0 : state.mix.piano * 0.85, now, 0.03);
+        drumsBus.gain.setTargetAtTime(state.muted.drums ? 0 : state.mix.drums * 0.85, now, 0.03);
+        reverbSend.gain.setTargetAtTime(state.reverb * 0.58, now, 0.04);
+      }
+
+      // -------------------------------------------------------------------------
+      // Clarinet Voice: Odd-harmonic reed + dual woody formant + breath + vibrato
+      // -------------------------------------------------------------------------
+      function playClarinetNote(midi, time, duration, velocity = 0.65, scoop = false) {
+        if (!audioCtx || state.muted.clarinet) return;
+        const freq = midiToFreq(midi);
+        const end = time + duration + 0.14;
+
+        const osc = audioCtx.createOscillator();
+        osc.setPeriodicWave(clarinetWave);
+
+        // Gentle jazz scoop or legato glide into pitch
+        if (scoop) {
+          osc.frequency.setValueAtTime(freq * 0.968, time);
+          osc.frequency.exponentialRampToValueAtTime(freq, time + 0.065);
+        } else {
+          osc.frequency.setValueAtTime(freq, time);
+        }
+
+        // Delayed expressive vibrato (blooms naturally on longer notes)
+        const vibOsc = audioCtx.createOscillator();
+        const vibGain = audioCtx.createGain();
+        vibOsc.frequency.value = rand(4.9, 5.6);
+        vibGain.gain.setValueAtTime(0.0001, time);
+        if (duration > 0.34) {
+          vibGain.gain.setValueAtTime(0.0001, time + 0.14);
+          vibGain.gain.linearRampToValueAtTime(freq * 0.0075, time + Math.min(duration * 0.72, 0.55));
+        }
+        vibOsc.connect(vibGain).connect(osc.frequency);
+
+        // Woody body formant + warm lowpass brightness envelope
+        const formant = audioCtx.createBiquadFilter();
+        formant.type = 'peaking';
+        formant.frequency.value = 1350;
+        formant.Q.value = 1.6;
+        formant.gain.value = 4.2;
+
+        const lpf = audioCtx.createBiquadFilter();
+        lpf.type = 'lowpass';
+        lpf.Q.value = 0.85;
+        const peakCutoff = clamp(1600 + velocity * 2400 + (midi - 60) * 45, 1400, 5200);
+        lpf.frequency.setValueAtTime(950, time);
+        lpf.frequency.exponentialRampToValueAtTime(peakCutoff, time + 0.06);
+        lpf.frequency.exponentialRampToValueAtTime(peakCutoff * 0.72, time + duration);
+
+        // Subtle reed air/breath noise
+        const breath = audioCtx.createBufferSource();
+        breath.buffer = noiseBuffer;
+        breath.loop = true;
+        const breathFilter = audioCtx.createBiquadFilter();
+        breathFilter.type = 'bandpass';
+        breathFilter.frequency.value = clamp(freq * 2.2, 1200, 3600);
+        breathFilter.Q.value = 2.5;
+        const breathGain = audioCtx.createGain();
+        breathGain.gain.setValueAtTime(0.0001, time);
+        breathGain.gain.linearRampToValueAtTime(0.022 * velocity, time + 0.025);
+        breathGain.gain.exponentialRampToValueAtTime(0.005 * velocity, time + Math.min(duration, 0.25));
+        breathGain.gain.exponentialRampToValueAtTime(0.0001, time + duration + 0.08);
+
+        // Main amplitude envelope with smooth expressive swell
+        const amp = audioCtx.createGain();
+        const peakGain = 0.24 * velocity;
+        amp.gain.setValueAtTime(0.0001, time);
+        amp.gain.linearRampToValueAtTime(peakGain * 0.88, time + 0.038);
+        if (duration > 0.45) {
+          amp.gain.linearRampToValueAtTime(peakGain * 1.05, time + duration * 0.55);
+        }
+        amp.gain.setValueAtTime(peakGain * 0.86, time + Math.max(0.05, duration - 0.05));
+        amp.gain.exponentialRampToValueAtTime(0.0001, end);
+
+        const panner = audioCtx.createStereoPanner();
+        panner.pan.value = -0.08 + rand(-0.04, 0.04);
+
+        osc.connect(formant).connect(lpf).connect(amp);
+        breath.connect(breathFilter).connect(breathGain).connect(amp);
+        amp.connect(panner).connect(clarinetBus);
+
+        osc.start(time);
+        vibOsc.start(time);
+        breath.start(time, rand(0, 1.2));
+
+        osc.stop(end + 0.02);
+        vibOsc.stop(end + 0.02);
+        breath.stop(end + 0.02);
+
+        scheduleVisualEvent(time, 'clarinet', midi, velocity);
+      }
+
+      // -------------------------------------------------------------------------
+      // Piano Voice: Warm 1984 Japanese studio grand + crystalline Rhodes sheen
+      // -------------------------------------------------------------------------
+      function playPianoNote(midi, time, duration, velocity = 0.55) {
+        if (!audioCtx || state.muted.piano) return;
+        const freq = midiToFreq(midi);
+        const rel = clamp(duration, 0.22, 3.6);
+        const end = time + rel + 0.25;
+
+        // Two slightly detuned warm oscillators + bell-like 3rd harmonic tine
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const bell = audioCtx.createOscillator();
+
+        osc1.type = 'triangle';
+        osc2.type = 'sawtooth';
+        bell.type = 'sine';
+
+        osc1.frequency.setValueAtTime(freq, time);
+        osc2.frequency.setValueAtTime(freq * 1.0014, time); // subtle chorus warmth
+        bell.frequency.setValueAtTime(freq * 3.0, time);
+
+        const osc2Gain = audioCtx.createGain();
+        osc2Gain.gain.value = 0.22;
+
+        const bellGain = audioCtx.createGain();
+        bellGain.gain.setValueAtTime(0.0001, time);
+        bellGain.gain.linearRampToValueAtTime(0.075 * velocity, time + 0.006);
+        bellGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.24);
+
+        // Dynamic hammer filter
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 0.7;
+        const bright = clamp(900 + velocity * 3400 + (midi - 48) * 55, 1100, 7600);
+        filter.frequency.setValueAtTime(bright, time);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(420, bright * 0.28), time + rel);
+
+        const amp = audioCtx.createGain();
+        const gainVal = (midi < 52 ? 0.17 : 0.115) * velocity;
+        amp.gain.setValueAtTime(0.0001, time);
+        amp.gain.linearRampToValueAtTime(gainVal, time + 0.008);
+        amp.gain.exponentialRampToValueAtTime(gainVal * 0.42, time + 0.22);
+        amp.gain.exponentialRampToValueAtTime(0.0001, end);
+
+        // Natural stereo keyboard spread (low left, high right)
+        const panner = audioCtx.createStereoPanner();
+        panner.pan.value = clamp(((midi - 60) / 28) * 0.48, -0.48, 0.48);
+
+        osc1.connect(filter);
+        osc2.connect(osc2Gain).connect(filter);
+        bell.connect(bellGain).connect(amp);
+        filter.connect(amp).connect(panner).connect(pianoBus);
+
+        osc1.start(time);
+        osc2.start(time);
+        bell.start(time);
+
+        osc1.stop(end + 0.02);
+        osc2.stop(end + 0.02);
+        bell.stop(time + 0.28);
+
+        scheduleVisualEvent(time, 'piano', midi, velocity);
+      }
+
+      function playPianoChord(notes, time, duration, velocity = 0.5, spreadSec = 0.024) {
+        notes.forEach((midi, idx) => {
+          const strum = idx * spreadSec + rand(0, 0.006);
+          const v = velocity * rand(0.88, 1.06);
+          playPianoNote(midi, time + strum, duration, v);
+        });
+      }
+
+      // -------------------------------------------------------------------------
+      // Jazz-Fusion Drum Kit (Ride, Kick, Ghost/Rim Snare, Hi-Hat)
+      // -------------------------------------------------------------------------
+      function playKick(time, velocity = 0.7) {
+        if (!audioCtx || state.muted.drums) return;
+        const osc = audioCtx.createOscillator();
+        const amp = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(118, time);
+        osc.frequency.exponentialRampToValueAtTime(48, time + 0.095);
+
+        amp.gain.setValueAtTime(0.0001, time);
+        amp.gain.linearRampToValueAtTime(0.46 * velocity, time + 0.006);
+        amp.gain.exponentialRampToValueAtTime(0.0001, time + 0.26);
+
+        osc.connect(amp).connect(drumsBus);
+        osc.start(time);
+        osc.stop(time + 0.28);
+
+        scheduleVisualEvent(time, 'drums', 36, velocity);
+      }
+
+      function playSnare(time, velocity = 0.45, isRim = false) {
+        if (!audioCtx || state.muted.drums) return;
+
+        // Crisp snare wires / brush shimmer
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = isRim ? 'bandpass' : 'highpass';
+        hp.frequency.value = isRim ? 2600 : 1450;
+        hp.Q.value = isRim ? 3.5 : 0.9;
+
+        const noiseAmp = audioCtx.createGain();
+        const decay = isRim ? 0.065 : 0.145;
+        noiseAmp.gain.setValueAtTime(0.0001, time);
+        noiseAmp.gain.linearRampToValueAtTime((isRim ? 0.18 : 0.26) * velocity, time + 0.004);
+        noiseAmp.gain.exponentialRampToValueAtTime(0.0001, time + decay);
+
+        // Snare shell body
+        const body = audioCtx.createOscillator();
+        body.type = 'triangle';
+        body.frequency.setValueAtTime(isRim ? 420 : 196, time);
+        body.frequency.exponentialRampToValueAtTime(isRim ? 290 : 142, time + 0.055);
+        const bodyAmp = audioCtx.createGain();
+        bodyAmp.gain.setValueAtTime(0.0001, time);
+        bodyAmp.gain.linearRampToValueAtTime((isRim ? 0.16 : 0.2) * velocity, time + 0.003);
+        bodyAmp.gain.exponentialRampToValueAtTime(0.0001, time + 0.085);
+
+        const panner = audioCtx.createStereoPanner();
+        panner.pan.value = -0.08;
+
+        noise.connect(hp).connect(noiseAmp).connect(panner);
+        body.connect(bodyAmp).connect(panner);
+        panner.connect(drumsBus);
+
+        noise.start(time, rand(0, 1.0));
+        body.start(time);
+        noise.stop(time + decay + 0.02);
+        body.stop(time + 0.1);
+
+        scheduleVisualEvent(time, 'drums', 38, velocity * 0.85);
+      }
+
+      function playRide(time, velocity = 0.4, bell = false) {
+        if (!audioCtx || state.muted.drums) return;
+        const dur = bell ? 0.52 : 0.34;
+
+        // Metallic noise shimmer
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = bell ? 4600 : 7200;
+        bp.Q.value = bell ? 2.8 : 1.5;
+
+        const nAmp = audioCtx.createGain();
+        nAmp.gain.setValueAtTime(0.0001, time);
+        nAmp.gain.linearRampToValueAtTime(0.11 * velocity, time + 0.003);
+        nAmp.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+        // Inharmonic metallic partials
+        const ratios = bell ? [1, 1.48, 2.13] : [1, 1.34, 1.71];
+        const base = bell ? 1480 : 2850;
+        const panner = audioCtx.createStereoPanner();
+        panner.pan.value = 0.34;
+
+        ratios.forEach((r, i) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'square';
+          osc.frequency.value = base * r;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 3400;
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.0001, time);
+          g.gain.linearRampToValueAtTime((0.022 / (i + 1)) * velocity, time + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.78);
+          osc.connect(hp).connect(g).connect(panner);
+          osc.start(time);
+          osc.stop(time + dur);
+        });
+
+        noise.connect(bp).connect(nAmp).connect(panner);
+        panner.connect(drumsBus);
+
+        noise.start(time, rand(0, 1.0));
+        noise.stop(time + dur + 0.02);
+
+        scheduleVisualEvent(time, 'drums', 51, velocity * 0.55);
+      }
+
+      function playHiHat(time, velocity = 0.32, open = false) {
+        if (!audioCtx || state.muted.drums) return;
+        const dur = open ? 0.24 : 0.055;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 7800;
+
+        const amp = audioCtx.createGain();
+        amp.gain.setValueAtTime(0.0001, time);
+        amp.gain.linearRampToValueAtTime(0.14 * velocity, time + 0.002);
+        amp.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+        const panner = audioCtx.createStereoPanner();
+        panner.pan.value = -0.28;
+
+        noise.connect(hp).connect(amp).connect(panner).connect(drumsBus);
+        noise.start(time, rand(0, 1.0));
+        noise.stop(time + dur + 0.02);
+      }
+
+      // =========================================================================
+      // 3. Generative Jazz Trio Composition & Real-Time Lookahead Scheduler
+      // =========================================================================
+      function getScaleNotesInRange(chord, lowMidi, highMidi) {
+        const intervals = SCALES[chord.scale] || SCALES.ionian;
+        const notes = [];
+        for (let m = lowMidi; m <= highMidi; m++) {
+          const rel = ((m - chord.root) % 12 + 12) % 12;
+          if (intervals.includes(rel)) notes.push(m);
+        }
+        return notes;
+      }
+
+      function chooseClarinetPitch(chord, strongBeat) {
+        const scaleNotes = getScaleNotesInRange(chord, 60, 81); // C4 to A5 (sweet clarion register)
+        const targetPCs = chord.tones;
+
+        // Motif-guided step or melodic leap
+        const motifStep = pick(state.motifIntervals);
+        let desired = clamp(state.lastClarinetMidi + motifStep, 60, 81);
+
+        // Occasional lyrical leap upward on strong beats
+        if (strongBeat && Math.random() < 0.22) {
+          desired = clamp(state.lastClarinetMidi + pick([5, 7, -5, 4]), 62, 81);
+        }
+
+        // Snap to nearest chord tone (strong beat) or scale tone (passing beat)
+        let best = scaleNotes[0];
+        let bestDist = 999;
+        for (const n of scaleNotes) {
+          const isChordTone = targetPCs.includes(n % 12);
+          const weight = strongBeat && !isChordTone ? 3.5 : 0;
+          const dist = Math.abs(n - desired) + weight + (n === state.lastClarinetMidi ? 2.0 : 0);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = n;
+          }
+        }
+        state.lastClarinetMidi = best;
+        return best;
+      }
+
+      function generateNewMotif() {
+        const shapes = [
+          [2, 2, 3, -2, -1],
+          [3, -1, 2, 2, -3],
+          [-2, 3, 2, -1, 4],
+          [2, 3, -2, 2, 1],
+          [4, -2, -1, 3, -2],
+        ];
+        state.motifIntervals = pick(shapes);
+        state.lastClarinetMidi = pick([67, 69, 71, 72, 74]);
+      }
+
+      function getCurrentChordForStep(section, barIdx, stepInBar) {
+        const barDef = section.bars[barIdx % section.bars.length];
+        if (barDef.length === 1) return CHORDS[barDef[0]];
+        return stepInBar < 8 ? CHORDS[barDef[0]] : CHORDS[barDef[1]];
+      }
+
+      function scheduleStep(globalStep, time) {
+        const stepInBar = globalStep % 16;
+        const beat = Math.floor(stepInBar / 4);
+        const secPer16th = 60 / state.tempo / 4;
+
+        // Advance bar & section boundaries
+        if (stepInBar === 0) {
+          state.barInSection = state.totalBars % state.currentSection.bars.length;
+          if (state.totalBars > 0 && state.barInSection === 0) {
+            // Smooth section progression: A -> B -> C -> D -> A (with occasional B/C revisit)
+            state.sectionIndex = (state.sectionIndex + 1) % SECTIONS.length;
+            state.currentSection = SECTIONS[state.sectionIndex];
+            if (Math.random() < 0.45) generateNewMotif();
+          }
+          state.totalBars++;
+        }
+
+        const section = state.currentSection;
+        const chord = getCurrentChordForStep(section, state.barInSection, stepInBar);
+        state.currentChord = chord;
+
+        // UI sync on every quarter-note beat
+        if (stepInBar % 4 === 0) {
+          scheduleUISync(time, {
+            chord: chord.name,
+            section: section.name,
+            bar: state.totalBars,
+            beat,
+          });
+        }
+
+        // -----------------------------------------------------------------------
+        // A. DRUMS (1980s Japanese Jazz-Fusion Pocket)
+        // -----------------------------------------------------------------------
+        const energy = section.drumEnergy;
+        const human = () => rand(-0.006, 0.008);
+
+        // Ride cymbal: shimmering fusion pulse
+        if (stepInBar % 4 === 0) {
+          playRide(time + human(), rand(0.42, 0.56) * energy, stepInBar === 0 && state.barInSection === 0);
+        } else if (stepInBar % 4 === 2) {
+          playRide(time + human(), rand(0.24, 0.35) * energy, false);
+        } else if (stepInBar === 7 || stepInBar === 15) {
+          if (Math.random() < 0.55) {
+            playRide(time + human(), rand(0.22, 0.34) * energy, false);
+          }
+        }
+
+        // Hi-hat chick on beats 2 & 4, subtle open sizzle at end of 4-bar phrases
+        if (stepInBar === 4 || stepInBar === 12) {
+          playHiHat(time + human(), 0.38 * energy, false);
+        } else if (stepInBar === 14 && state.barInSection % 4 === 3 && Math.random() < 0.6) {
+          playHiHat(time + human(), 0.34 * energy, true);
+        }
+
+        // Kick: warm feathered beat 1 + syncopated fusion pocket
+        if (stepInBar === 0) {
+          playKick(time + human(), rand(0.62, 0.78) * energy);
+        } else if (stepInBar === 6 && Math.random() < 0.58) {
+          playKick(time + human(), rand(0.38, 0.52) * energy);
+        } else if (stepInBar === 10 && Math.random() < 0.65) {
+          playKick(time + human(), rand(0.48, 0.64) * energy);
+        } else if (stepInBar === 14 && Math.random() < 0.28) {
+          playKick(time + human(), rand(0.34, 0.46) * energy);
+        }
+
+        // Snare: cross-stick / rim on 4 & 12, delicate ghost notes in between
+        if (stepInBar === 4 || stepInBar === 12) {
+          const rim = Math.random() < 0.68;
+          playSnare(time + human(), rand(0.34, 0.52) * energy, rim);
+        } else if ((stepInBar === 7 || stepInBar === 9 || stepInBar === 15) && Math.random() < 0.36) {
+          playSnare(time + human(), rand(0.14, 0.24) * energy, false);
+        }
+
+        // -----------------------------------------------------------------------
+        // B. PIANO (Warm Left-Hand Anchor + Rolled Fusion Voicings + Cascades)
+        // -----------------------------------------------------------------------
+        const isChordChange =
+          stepInBar === 0 || (section.bars[state.barInSection].length > 1 && stepInBar === 8);
+
+        if (isChordChange) {
+          // Left-hand warm bass root + occasional fifth
+          playPianoNote(chord.bass, time + human(), secPer16th * 12, rand(0.56, 0.68));
+          // Lush rolled right-hand jazz voicing
+          playPianoChord(chord.voicing, time + 0.008, secPer16th * 11, rand(0.46, 0.58), rand(0.018, 0.032));
+        } else if (stepInBar === 6 && Math.random() < 0.62) {
+          // Syncopated jazz-fusion comp push ("and" of 2)
+          playPianoChord(chord.voicing.slice(1), time + human(), secPer16th * 4.5, rand(0.32, 0.44), 0.014);
+        } else if (stepInBar === 10 && Math.random() < 0.45) {
+          // Soft bass fifth/root bounce
+          playPianoNote(chord.bass + (Math.random() < 0.5 ? 7 : 0), time + human(), secPer16th * 4.5, rand(0.34, 0.44));
+        } else if (stepInBar === 14 && Math.random() < 0.55) {
+          // Anticipated comping chord before next bar
+          playPianoChord(chord.voicing.slice(0, 4), time + human(), secPer16th * 3.2, rand(0.30, 0.42), 0.012);
+        }
+
+        // Himiko Kikuchi sparkling upper-register arpeggio cascade during breathing space
+        if ((stepInBar === 8 || stepInBar === 12) && Math.random() < section.pianoCascadeChance) {
+          const arpPool = [...chord.voicing, chord.voicing[0] + 12, chord.voicing[1] + 12, chord.voicing[2] + 12];
+          const count = Math.random() < 0.5 ? 3 : 4;
+          const descending = Math.random() < 0.45;
+          const startIdx = Math.floor(rand(1, arpPool.length - count));
+          for (let i = 0; i < count; i++) {
+            const note = arpPool[descending ? startIdx + count - 1 - i : startIdx + i];
+            playPianoNote(
+              note,
+              time + i * secPer16th * 0.96 + human(),
+              secPer16th * 3.8,
+              rand(0.30, 0.45)
+            );
+          }
+        }
+
+        // -----------------------------------------------------------------------
+        // C. CLARINET (Lyrical Singing Lead with Natural Breathing & Motifs)
+        // -----------------------------------------------------------------------
+        if (globalStep >= state.clarinetBusyUntilStep) {
+          const strongBeat = stepInBar % 4 === 0;
+          const offBeat = stepInBar % 2 === 0;
+          const triggerChance = strongBeat
+            ? section.clarinetDensity * 0.62
+            : offBeat
+              ? section.clarinetDensity * 0.44
+              : section.clarinetDensity * 0.22;
+
+          if (Math.random() < triggerChance) {
+            const midi = chooseClarinetPitch(chord, strongBeat);
+            // Expressive jazz phrasing durations (in 16th notes)
+            const durChoices = strongBeat ? [3, 4, 6, 8] : [2, 3, 4, 6];
+            const durSteps = pick(durChoices);
+            const durSec = durSteps * secPer16th * rand(0.88, 0.98);
+            const vel = clamp(rand(0.48, 0.78) + (strongBeat ? 0.08 : 0), 0.35, 0.88);
+            const scoop = durSteps >= 4 && Math.random() < 0.38;
+
+            // Occasional graceful jazz grace-note ornament
+            if (durSteps >= 4 && Math.random() < 0.24) {
+              playClarinetNote(midi - pick([1, 2]), time - 0.045, 0.055, vel * 0.65, false);
+            }
+
+            playClarinetNote(midi, time + human(), durSec, vel, scoop);
+
+            // Natural breathing rest after sustained notes
+            const restSteps = durSteps >= 6 ? pick([2, 4, 6]) : Math.random() < 0.28 ? pick([2, 4]) : 0;
+            state.clarinetBusyUntilStep = globalStep + durSteps + restSteps;
+          }
+        }
+      }
+
+      function advanceStepTime() {
+        const secPer16th = 60 / state.tempo / 4;
+        // Apply silky fusion swing to odd 16th/8th subdivisions
+        const sub = state.step % 4;
+        let factor = 1.0;
+        if (sub === 0) factor = 1 + state.swing * 0.32;
+        else if (sub === 1) factor = 1 - state.swing * 0.32;
+        else if (sub === 2) factor = 1 + state.swing * 0.16;
+        else factor = 1 - state.swing * 0.16;
+
+        state.nextStepTime += secPer16th * factor;
+        state.step++;
+      }
+
+      function schedulerLoop() {
+        if (!state.isPlaying || !audioCtx) return;
+        const lookahead = 0.12; // 120ms ahead
+        while (state.nextStepTime < audioCtx.currentTime + lookahead) {
+          scheduleStep(state.step, state.nextStepTime);
+          advanceStepTime();
+        }
+      }
+
+      function startPlayback() {
+        initAudio();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        if (state.isPlaying) return;
+        state.isPlaying = true;
+        state.nextStepTime = audioCtx.currentTime + 0.06;
+        state.schedulerId = window.setInterval(schedulerLoop, 25);
+        updatePlayButton();
+      }
+
+      function stopPlayback() {
+        state.isPlaying = false;
+        if (state.schedulerId !== null) {
+          clearInterval(state.schedulerId);
+          state.schedulerId = null;
+        }
+        updatePlayButton();
+      }
+
+      function togglePlayback() {
+        if (state.isPlaying) stopPlayback();
+        else startPlayback();
+      }
+
+      // =========================================================================
+      // 4. Water Sprite Canvas Visualizer (Audio-Synced Liquid Ripples)
+      // =========================================================================
+      const canvas = document.getElementById('visualizer');
+      const ctx2d = canvas.getContext('2d');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const ripples = [];
+      const clarinetTrail = [];
+      const pendingVisuals = [];
+      const pendingUISyncs = [];
+
+      function scheduleVisualEvent(audioTime, type, midi, velocity) {
+        pendingVisuals.push({ time: audioTime, type, midi, velocity });
+      }
+
+      function scheduleUISync(audioTime, payload) {
+        pendingUISyncs.push({ time: audioTime, payload });
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      const dotClarinet = document.getElementById('dotClarinet');
+      const dotPiano = document.getElementById('dotPiano');
+      const dotDrums = document.getElementById('dotDrums');
+
+      function pulseDot(el) {
+        el.classList.add('pulse');
+        window.setTimeout(() => el.classList.remove('pulse'), 140);
+      }
+
+      function spawnRipple(type, midi, velocity) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (type === 'clarinet') {
+          pulseDot(dotClarinet);
+          const norm = clamp((midi - 58) / 26, 0.08, 0.92);
+          clarinetTrail.push({
+            x: w * rand(0.18, 0.82),
+            y: h * (1 - norm * 0.72 - 0.14),
+            r: 18 + velocity * 34,
+            alpha: 0.55,
+          });
+          if (clarinetTrail.length > 24) clarinetTrail.shift();
+        } else if (type === 'piano') {
+          pulseDot(dotPiano);
+          const norm = clamp((midi - 40) / 42, 0.05, 0.95);
+          ripples.push({
+            x: w * norm,
+            y: h * rand(0.22, 0.82),
+            r: 8,
+            maxR: 90 + velocity * 140,
+            alpha: 0.42 * velocity,
+            color: '96, 165, 250',
+          });
+        } else if (type === 'drums') {
+          pulseDot(dotDrums);
+          ripples.push({
+            x: w * rand(0.25, 0.75),
+            y: h * rand(0.25, 0.75),
+            r: 6,
+            maxR: 60 + velocity * 95,
+            alpha: 0.28 * velocity,
+            color: '251, 191, 36',
+          });
+        }
+        if (ripples.length > 48) ripples.shift();
+      }
+
+      const chordDisplay = document.getElementById('chordDisplay');
+      const sectionDisplay = document.getElementById('sectionDisplay');
+      const barDisplay = document.getElementById('barDisplay');
+      const beatDots = Array.from(document.querySelectorAll('.beat-dot'));
+
+      function renderLoop(nowMs) {
+        // Flush scheduled visual & UI events synchronized to AudioContext time
+        if (audioCtx) {
+          const t = audioCtx.currentTime;
+          while (pendingVisuals.length && pendingVisuals[0].time <= t) {
+            const ev = pendingVisuals.shift();
+            spawnRipple(ev.type, ev.midi, ev.velocity);
+          }
+          while (pendingUISyncs.length && pendingUISyncs[0].time <= t) {
+            const { payload } = pendingUISyncs.shift();
+            chordDisplay.textContent = payload.chord;
+            sectionDisplay.textContent = payload.section;
+            barDisplay.textContent = `Bar ${payload.bar} · ${state.tempo} BPM`;
+            beatDots.forEach((dot, idx) => dot.classList.toggle('active', idx === payload.beat));
+          }
+        }
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        ctx2d.clearRect(0, 0, w, h);
+
+        if (!reducedMotion) {
+          // Soft ambient water-surface caustics
+          const t = nowMs * 0.00035;
+          const grad = ctx2d.createRadialGradient(
+            w * (0.5 + Math.sin(t) * 0.18),
+            h * (0.45 + Math.cos(t * 0.8) * 0.14),
+            30,
+            w * 0.5,
+            h * 0.5,
+            Math.max(w, h) * 0.75
+          );
+          grad.addColorStop(0, 'rgba(94, 234, 212, 0.075)');
+          grad.addColorStop(0.45, 'rgba(96, 165, 250, 0.045)');
+          grad.addColorStop(1, 'rgba(7, 11, 24, 0)');
+          ctx2d.fillStyle = grad;
+          ctx2d.fillRect(0, 0, w, h);
+
+          // Piano & Drum concentric water ripples
+          for (let i = ripples.length - 1; i >= 0; i--) {
+            const rp = ripples[i];
+            rp.r += 1.35;
+            rp.alpha *= 0.978;
+            if (rp.alpha < 0.01 || rp.r > rp.maxR) {
+              ripples.splice(i, 1);
+              continue;
+            }
+            ctx2d.beginPath();
+            ctx2d.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+            ctx2d.strokeStyle = `rgba(${rp.color}, ${rp.alpha.toFixed(3)})`;
+            ctx2d.lineWidth = 1.6;
+            ctx2d.stroke();
+          }
+
+          // Clarinet glowing water-sprite orbs & ribbon
+          for (let i = clarinetTrail.length - 1; i >= 0; i--) {
+            const pt = clarinetTrail[i];
+            pt.alpha *= 0.982;
+            pt.y -= 0.18;
+            if (pt.alpha < 0.015) {
+              clarinetTrail.splice(i, 1);
+              continue;
+            }
+            const orb = ctx2d.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, pt.r);
+            orb.addColorStop(0, `rgba(94, 234, 212, ${(pt.alpha * 0.8).toFixed(3)})`);
+            orb.addColorStop(1, 'rgba(94, 234, 212, 0)');
+            ctx2d.fillStyle = orb;
+            ctx2d.beginPath();
+            ctx2d.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            ctx2d.fill();
+          }
+        }
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      requestAnimationFrame(renderLoop);
+
+      // =========================================================================
+      // 5. Accessible Controls & Slider Progress Sync
+      // =========================================================================
+      const playBtn = document.getElementById('playBtn');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const reseedBtn = document.getElementById('reseedBtn');
+
+      function updatePlayButton() {
+        playBtn.setAttribute('aria-pressed', String(state.isPlaying));
+        playIcon.textContent = state.isPlaying ? '❚❚' : '▶';
+        playLabel.textContent = state.isPlaying ? 'Pause Trio' : 'Play Forever';
+      }
+
+      playBtn.addEventListener('click', togglePlayback);
+
+      reseedBtn.addEventListener('click', () => {
+        generateNewMotif();
+        state.sectionIndex = (state.sectionIndex + 1) % SECTIONS.length;
+        state.currentSection = SECTIONS[state.sectionIndex];
+        sectionDisplay.textContent = state.currentSection.name;
+      });
+
+      function bindSlider(id, valId, formatFn, onChange) {
+        const input = document.getElementById(id);
+        const valEl = document.getElementById(valId);
+
+        function sync() {
+          // Sync min/max/value for browsers without typed attr() / WebKit active track fill
+          input.style.setProperty('--attr-min', input.min || 0);
+          input.style.setProperty('--attr-max', input.max || 100);
+          input.style.setProperty('--control-value', input.value);
+          const formatted = formatFn(Number(input.value));
+          valEl.textContent = formatted;
+          input.setAttribute('aria-valuetext', formatted);
+          onChange(Number(input.value));
+        }
+
+        sync();
+        input.addEventListener('input', sync);
+      }
+
+      bindSlider('clarinetVol', 'clarinetVolVal', (v) => `${v}%`, (v) => {
+        state.mix.clarinet = v / 100;
+        applyMixerLevels();
+      });
+
+      bindSlider('pianoVol', 'pianoVolVal', (v) => `${v}%`, (v) => {
+        state.mix.piano = v / 100;
+        applyMixerLevels();
+      });
+
+      bindSlider('drumsVol', 'drumsVolVal', (v) => `${v}%`, (v) => {
+        state.mix.drums = v / 100;
+        applyMixerLevels();
+      });
+
+      bindSlider('tempoSlider', 'tempoVal', (v) => `${v} BPM`, (v) => {
+        state.tempo = v;
+        if (!state.isPlaying) {
+          barDisplay.textContent = `Bar ${Math.max(1, state.totalBars)} · ${v} BPM`;
+        }
+      });
+
+      bindSlider('swingSlider', 'swingVal', (v) => `${v}%`, (v) => {
+        state.swing = v / 100;
+      });
+
+      bindSlider('reverbSlider', 'reverbVal', (v) => `${v}%`, (v) => {
+        state.reverb = v / 100;
+        applyMixerLevels();
+      });
+
+      function bindMute(btnId, key) {
+        const btn = document.getElementById(btnId);
+        btn.addEventListener('click', () => {
+          state.muted[key] = !state.muted[key];
+          btn.setAttribute('aria-pressed', String(state.muted[key]));
+          btn.textContent = state.muted[key] ? 'Muted' : 'On';
+          applyMixerLevels();
+        });
+      }
+
+      bindMute('muteClarinet', 'clarinet');
+      bindMute('mutePiano', 'piano');
+      bindMute('muteDrums', 'drums');
+
+      // Keyboard shortcuts (Space to play/pause, N for new motif)
+      window.addEventListener('keydown', (e) => {
+        if (e.target && ['INPUT', 'BUTTON', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlayback();
+        } else if (e.key === 'n' || e.key === 'N') {
+          reseedBtn.click();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

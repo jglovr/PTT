@@ -10,6 +10,8 @@ export default defineConfig({
         dvd: resolve(__dirname, 'dvd.html'),
         trail: resolve(__dirname, 'trail.html'),
         feedback: resolve(__dirname, 'feedback.html'),
+        jazz: resolve(__dirname, 'jazz.html'),
+        repeat: resolve(__dirname, 'repeat.html'),
       },
     },
   },
