@@ -7,6 +7,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
+        dvd: resolve(__dirname, 'dvd.html'),
         trail: resolve(__dirname, 'trail.html'),
         feedback: resolve(__dirname, 'feedback.html'),
       },
