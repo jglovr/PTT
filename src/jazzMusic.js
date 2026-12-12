@@ -261,7 +261,8 @@ export function startJazzMusic() {
   function initAudio() {
     if (audioCtx) return;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioCtx();
+    // 'playback' latencyHint uses a larger, glitch-free hardware audio buffer alongside WebGL
+    audioCtx = new AudioCtx({ latencyHint: 'playback' });
     noiseBuffer = createNoiseBuffer(audioCtx);
 
     const mixBus = audioCtx.createGain();
@@ -1047,9 +1048,10 @@ export function startJazzMusic() {
 
   function schedulerTick() {
     if (!state.isPlaying || !audioCtx || audioCtx.state !== 'running') return;
-    const lookahead = 0.11;
-    if (state.nextStepTime < audioCtx.currentTime - 0.25) {
-      state.nextStepTime = audioCtx.currentTime + 0.05;
+    // Generous 260ms lookahead prevents timing jitter or hiccups under WebGL load
+    const lookahead = 0.26;
+    if (state.nextStepTime < audioCtx.currentTime - 0.15) {
+      state.nextStepTime = audioCtx.currentTime + 0.06;
     }
     while (state.nextStepTime < audioCtx.currentTime + lookahead) {
       scheduleStep(state.step, state.nextStepTime);
@@ -1057,17 +1059,25 @@ export function startJazzMusic() {
     }
   }
 
+  function startSchedulerClock() {
+    if (!audioCtx || state.isPlaying) return;
+    state.isPlaying = true;
+    state.songStartAudioTime = audioCtx.currentTime;
+    state.nextStepTime = audioCtx.currentTime + 0.08;
+    state.schedulerId = window.setInterval(schedulerTick, 25);
+  }
+
   function beginIfReady() {
     initAudio();
     if (!audioCtx) return;
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
-    }
-    if (!state.isPlaying) {
-      state.isPlaying = true;
-      state.songStartAudioTime = audioCtx.currentTime;
-      state.nextStepTime = audioCtx.currentTime + 0.06;
-      state.schedulerId = window.setInterval(schedulerTick, 22);
+    if (audioCtx.state === 'running') {
+      startSchedulerClock();
+    } else if (audioCtx.state === 'suspended') {
+      audioCtx.resume().then(() => {
+        if (audioCtx && audioCtx.state === 'running') {
+          startSchedulerClock();
+        }
+      }).catch(() => {});
     }
   }
 

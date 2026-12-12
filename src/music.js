@@ -297,9 +297,6 @@ function getTileMatchScale(phraseIdx, rZoom) {
 }
 
 async function init() {
-  // Start the flattened default jazz jukebox engine immediately (unlocks on first gesture if browser requires it)
-  startJazzMusic();
-
   try {
     await document.fonts.ready;
     await Promise.all([
@@ -322,7 +319,10 @@ async function init() {
     antialias: true,
     powerPreference: 'high-performance',
   });
-  const dpr = Math.min(window.devicePixelRatio, 2);
+  // Cap offscreen render targets at 1x CSS pixels (JPEG filter masks subpixel detail anyway)
+  // so WebGL stays super light and never starves the Web Audio engine
+  const dpr = Math.min(window.devicePixelRatio, 1.5);
+  const rtScale = 1.0;
   renderer.setPixelRatio(dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -330,8 +330,8 @@ async function init() {
 
   function makeTarget(w, h) {
     return new THREE.WebGLRenderTarget(
-      Math.max(1, Math.floor(w * dpr)),
-      Math.max(1, Math.floor(h * dpr)),
+      Math.max(1, Math.floor(w * rtScale)),
+      Math.max(1, Math.floor(h * rtScale)),
       {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
@@ -516,7 +516,7 @@ async function init() {
   const fbUniforms = {
     uPrevFrame: { value: rtFbRead.texture },
     uStageFrame: { value: rtStage.texture },
-    uResolution: { value: new THREE.Vector2(window.innerWidth * dpr, window.innerHeight * dpr) },
+    uResolution: { value: new THREE.Vector2(window.innerWidth * rtScale, window.innerHeight * rtScale) },
     uZoom: { value: 0.958 },
     uAngle: { value: 0.0 },
     uShift: { value: new THREE.Vector2(0, 0) },
@@ -574,8 +574,8 @@ async function init() {
     }
 
     renderer.setSize(w, h);
-    const rw = Math.max(1, Math.floor(w * dpr));
-    const rh = Math.max(1, Math.floor(h * dpr));
+    const rw = Math.max(1, Math.floor(w * rtScale));
+    const rh = Math.max(1, Math.floor(h * rtScale));
     rtStage.setSize(rw, rh);
     rtFbRead.setSize(rw, rh);
     rtFbWrite.setSize(rw, rh);
@@ -586,6 +586,9 @@ async function init() {
   }
   window.addEventListener('resize', handleResize);
   handleResize();
+
+  // Start jazz audio AFTER all heavy 2048px textures & WebGL buffers are built (prevents startup stutter)
+  startJazzMusic();
 
   // --- Exact Tile-to-Hero Alignment Math ---
   /**
@@ -1129,19 +1132,31 @@ async function init() {
       Math.sin(simTime * 0.14) * 0.006 * sway
     );
 
-    fbAccum += rawDt;
-    const steps = Math.min(3, Math.floor(fbAccum / FB_STEP));
-    if (steps > 0) {
-      fbAccum -= steps * FB_STEP;
-      for (let s = 0; s < steps; s++) {
-        fbUniforms.uPrevFrame.value = rtFbRead.texture;
-        fbUniforms.uStageFrame.value = rtStage.texture;
-        renderer.setRenderTarget(rtFbWrite);
-        renderer.render(fbCombineScene, fullCam);
+    // Only run multi-step ping-pong feedback when feedbackMix is active; otherwise single cheap pass
+    if (feedbackMix < 0.002) {
+      fbAccum = 0;
+      fbUniforms.uPrevFrame.value = rtFbRead.texture;
+      fbUniforms.uStageFrame.value = rtStage.texture;
+      renderer.setRenderTarget(rtFbWrite);
+      renderer.render(fbCombineScene, fullCam);
+      const tmp = rtFbRead;
+      rtFbRead = rtFbWrite;
+      rtFbWrite = tmp;
+    } else {
+      fbAccum += rawDt;
+      const steps = Math.min(2, Math.floor(fbAccum / FB_STEP));
+      if (steps > 0) {
+        fbAccum -= steps * FB_STEP;
+        for (let s = 0; s < steps; s++) {
+          fbUniforms.uPrevFrame.value = rtFbRead.texture;
+          fbUniforms.uStageFrame.value = rtStage.texture;
+          renderer.setRenderTarget(rtFbWrite);
+          renderer.render(fbCombineScene, fullCam);
 
-        const tmp = rtFbRead;
-        rtFbRead = rtFbWrite;
-        rtFbWrite = tmp;
+          const tmp = rtFbRead;
+          rtFbRead = rtFbWrite;
+          rtFbWrite = tmp;
+        }
       }
     }
 
