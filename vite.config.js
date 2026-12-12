@@ -14,6 +14,7 @@ export default defineConfig({
         repeat: resolve(__dirname, 'repeat.html'),
         repeatrand: resolve(__dirname, 'repeatrand.html'),
         all: resolve(__dirname, 'all.html'),
+        music: resolve(__dirname, 'music.html'),
       },
     },
   },
