@@ -10,15 +10,15 @@ const HISTORY_LEN = 90;
 const MAX_STAMPS = 360;
 const STAMP_LIFETIME = 14.0;
 
-// 7-act seamless uncut director's loop (total ~84s, loops seamlessly back to Act 0)
+// 7-act seamless uncut director's loop (85s per act, matching music.html)
 const ACTS = [
-  { id: 'repeatrand', duration: 11.0 },
-  { id: 'dvd', duration: 12.0 },
-  { id: 'trail', duration: 13.0 },
-  { id: 'feedback', duration: 13.0 },
-  { id: 'hybrid-repeat-echo', duration: 12.0 },
-  { id: 'hybrid-repeat-feedback', duration: 12.0 },
-  { id: 'hybrid-dvd-feedback-trail', duration: 12.0 },
+  { id: 'repeatrand', duration: 85.0 },
+  { id: 'dvd', duration: 85.0 },
+  { id: 'trail', duration: 85.0 },
+  { id: 'feedback', duration: 85.0 },
+  { id: 'hybrid-repeat-echo', duration: 85.0 },
+  { id: 'hybrid-repeat-feedback', duration: 85.0 },
+  { id: 'hybrid-dvd-feedback-trail', duration: 85.0 },
 ];
 
 const quadVert = /* glsl */ `
