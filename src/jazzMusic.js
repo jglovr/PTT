@@ -212,12 +212,14 @@ export function startJazzMusic() {
   let activeOpenHatGain = null;
   let activePianoVoices = [];
 
+  const startSongIndex = Math.floor(Math.random() * SONGBOOK.length);
+
   const state = {
     isPlaying: false,
-    songIndex: 0,
+    songIndex: startSongIndex,
     songStartAudioTime: 0,
     cyclePass: 0,
-    swing: SONGBOOK[0].swing / 100,
+    swing: SONGBOOK[startSongIndex].swing / 100,
     step: 0,
     barsInCurrentSong: 0,
     nextStepTime: 0,
