@@ -73,10 +73,10 @@ function createStepAndRepeatTexture() {
   const cellH = size / rows;
 
   const entries = [
-    { lines: ['Purple', 'Team'], fontSize: 94, lineHeight: 0.812 },
-    { lines: ['Coming', 'Soon'], fontSize: 88, lineHeight: 0.812 },
-    { lines: ['Purple', 'Team'], fontSize: 94, lineHeight: 0.812 },
-    { lines: ['Good To', 'Watch'], fontSize: 84, lineHeight: 0.821 },
+    { lines: ['Purple', 'Team'], fontSize: 82, lineHeight: 0.812 },
+    { lines: ['Coming', 'Soon'], fontSize: 77, lineHeight: 0.812 },
+    { lines: ['Purple', 'Team'], fontSize: 82, lineHeight: 0.812 },
+    { lines: ['Good To', 'Watch'], fontSize: 73, lineHeight: 0.821 },
   ];
 
   ctx.textAlign = 'center';
@@ -212,8 +212,8 @@ async function init() {
 
     quad.scale.set(viewWidth, FRUSTUM_HEIGHT, 1);
 
-    // Keep tiles perfectly square/undistorted across 16:9, ultrawide, and portrait
-    const tilesY = 1.05;
+    // Keep tiles perfectly square/undistorted (+40% larger text & +20% more spacing)
+    const tilesY = 0.65;
     repeatUniforms.uRepeat.value.set(tilesY * a, tilesY);
 
     renderer.setSize(w, h);
@@ -233,9 +233,9 @@ async function init() {
     const speedScale = reducedMotion ? 0.25 : 1.0;
     const dt = rawDt * speedScale;
 
-    // Calm, steady diagonal step-and-repeat glide
-    scrollOffset.x = (scrollOffset.x + dt * 0.072) % 1.0;
-    scrollOffset.y = (scrollOffset.y - dt * 0.046 + 1.0) % 1.0;
+    // Calm, steady diagonal step-and-repeat glide (scaled to match tile size)
+    scrollOffset.x = (scrollOffset.x + dt * 0.045) % 1.0;
+    scrollOffset.y = (scrollOffset.y - dt * 0.029 + 1.0) % 1.0;
     repeatUniforms.uOffset.value.copy(scrollOffset);
 
     composer.render();
