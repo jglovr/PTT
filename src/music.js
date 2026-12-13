@@ -12,16 +12,16 @@ const HISTORY_LEN = 90;
 const MAX_STAMPS = 360;
 const STAMP_LIFETIME = 14.0;
 
-// Slow, buttery 8-second transitions & a full 85 seconds per version (~9m 55s full loop)
+// Slow, buttery 8-second transitions & 60 seconds per version (7-minute full loop)
 const TRANSITION_SEC = 8.0;
 const ACTS = [
-  { id: 'repeatrand', duration: 85.0, mode: 'repeat' },
-  { id: 'dvd', duration: 85.0, mode: 'hero' },
-  { id: 'trail', duration: 85.0, mode: 'hero' },
-  { id: 'feedback', duration: 85.0, mode: 'hero' },
-  { id: 'hybrid-repeat-echo', duration: 85.0, mode: 'repeat' },
-  { id: 'hybrid-repeat-feedback', duration: 85.0, mode: 'repeat' },
-  { id: 'hybrid-dvd-feedback-trail', duration: 85.0, mode: 'hero' },
+  { id: 'repeatrand', duration: 60.0, mode: 'repeat' },
+  { id: 'dvd', duration: 60.0, mode: 'hero' },
+  { id: 'trail', duration: 60.0, mode: 'hero' },
+  { id: 'feedback', duration: 60.0, mode: 'hero' },
+  { id: 'hybrid-repeat-echo', duration: 60.0, mode: 'repeat' },
+  { id: 'hybrid-repeat-feedback', duration: 60.0, mode: 'repeat' },
+  { id: 'hybrid-dvd-feedback-trail', duration: 60.0, mode: 'hero' },
 ];
 
 // Step-and-repeat tile layout constants (used for exact subpixel tile-to-hero alignment)
