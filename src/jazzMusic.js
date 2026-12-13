@@ -290,7 +290,8 @@ export function startJazzMusic() {
     compressor.release.value = 0.14;
 
     const masterGain = audioCtx.createGain();
-    masterGain.gain.value = Math.pow(DEFAULTS.master, 1.5) * 1.05;
+    // 30% quieter output gain for comfortable stream background level
+    masterGain.gain.value = Math.pow(DEFAULTS.master, 1.5) * 1.05 * 0.70;
 
     const warmConvolver = audioCtx.createConvolver();
     warmConvolver.buffer = createWarmVintageReverbIR(audioCtx);
