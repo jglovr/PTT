@@ -547,16 +547,16 @@ async function init() {
   window.addEventListener('resize', handleResize);
   handleResize();
 
-  // --- Director & Physics State ---
-  let actIdx = 0;
+  // --- Director & Physics State (starts on a random act & phrase on every load) ---
+  let actIdx = Math.floor(Math.random() * ACTS.length);
   let actTime = 0;
   let simTime = 0;
-  let currentPhraseIdx = 0;
+  let currentPhraseIdx = Math.floor(Math.random() * PHRASES.length);
   let bounceCooldown = 0;
   let feedbackPhraseTimer = 0;
 
   // Wandering step-and-repeat state + offset history for Echo Hybrid
-  const repeatOffset = new THREE.Vector2(0, 0);
+  const repeatOffset = new THREE.Vector2(Math.random(), Math.random());
   const repeatHistory = [];
   let repeatAngle = Math.random() * Math.PI * 2;
   let repeatAngVel = 0;
@@ -564,9 +564,21 @@ async function init() {
   let repeatTurnTimer = 3.0;
 
   // DVD / Hero physics state + path history
-  const pos = { x: 0, y: 0 };
-  const vel = { x: 1.085, y: -0.784 };
-  let lastStampPos = { x: 0, y: 0 };
+  const startActId = ACTS[actIdx].id;
+  const startIsDvd =
+    startActId === 'dvd' ||
+    startActId === 'trail' ||
+    startActId === 'hybrid-dvd-feedback-trail';
+  const pos = {
+    x: startIsDvd ? (Math.random() - 0.5) * viewWidth * 0.36 : 0,
+    y: startIsDvd ? (Math.random() - 0.5) * FRUSTUM_HEIGHT * 0.3 : 0,
+  };
+  const startDir = (Math.floor(Math.random() * 4) * 0.5 + 0.25) * Math.PI;
+  const vel = {
+    x: Math.cos(startDir) * 1.32,
+    y: Math.sin(startDir) * 0.96,
+  };
+  let lastStampPos = { x: pos.x, y: pos.y };
   const heroHistory = [];
 
   function seedHeroHistory(x, y) {
@@ -575,7 +587,7 @@ async function init() {
       heroHistory.push({ t: simTime - (HISTORY_LEN - 1 - i) * 0.016, x, y });
     }
   }
-  seedHeroHistory(0, 0);
+  seedHeroHistory(pos.x, pos.y);
 
   function sampleHistory(list, targetT, fallback) {
     if (list.length === 0) return fallback;
@@ -601,18 +613,50 @@ async function init() {
         layer.cfg.kind === 'outline' ? pair.outline : pair.fill;
     }
   }
+  setPhrase(currentPhraseIdx);
 
-  // Smoothly interpolated act parameters (enables completely seamless transitions)
-  let repeatOpacity = 1.0;
-  let repeatEchoMix = 0.0;
-  let repeatZoom = 0.65;
-  let heroOpacity = 0.0;
-  let heroEchoMix = 1.0;
-  let heroScaleMul = 1.0;
-  let feedbackMix = 0.0;
-  let stampsOpacity = 0.0;
+  // Initialize visual parameters cleanly to match the randomly chosen starting act
+  let repeatOpacity =
+    startActId === 'repeatrand' ||
+    startActId === 'hybrid-repeat-echo' ||
+    startActId === 'hybrid-repeat-feedback'
+      ? 1.0
+      : 0.0;
+  let repeatEchoMix =
+    startActId === 'hybrid-repeat-echo'
+      ? 1.0
+      : startActId === 'hybrid-repeat-feedback'
+        ? 0.4
+        : 0.0;
+  let repeatZoom = startActId === 'hybrid-repeat-feedback' ? 0.72 : 0.65;
+  let heroOpacity = repeatOpacity > 0.5 ? 0.0 : 1.0;
+  let heroEchoMix =
+    startActId === 'dvd'
+      ? 1.0
+      : startActId === 'trail'
+        ? 0.35
+        : startActId === 'hybrid-dvd-feedback-trail'
+          ? 0.5
+          : 0.0;
+  let heroScaleMul =
+    startActId === 'feedback'
+      ? 3.2
+      : startActId === 'hybrid-dvd-feedback-trail'
+        ? 1.12
+        : 1.0;
+  let feedbackMix =
+    startActId === 'feedback' || startActId === 'hybrid-repeat-feedback'
+      ? 1.0
+      : startActId === 'hybrid-dvd-feedback-trail'
+        ? 0.92
+        : 0.0;
+  let stampsOpacity =
+    startActId === 'trail' || startActId === 'hybrid-dvd-feedback-trail' ? 1.0 : 0.0;
   let cameraZoom = 1.0;
-  let stampingEnabled = false;
+  let stampingEnabled = stampsOpacity > 0.5;
+  if (stampingEnabled) {
+    spawnStamp(pos.x, pos.y, currentPhraseIdx, baseTextScale * heroScaleMul);
+  }
 
   let fbAccum = 0;
   const FB_STEP = 1 / 60;

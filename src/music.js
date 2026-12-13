@@ -695,24 +695,39 @@ async function init() {
     }
   }
 
-  // --- Director & Physics State ---
-  let actIdx = 0;
+  // --- Director & Physics State (starts on a random act & phrase on every load) ---
+  let actIdx = Math.floor(Math.random() * ACTS.length);
   let actTime = 0;
   let simTime = 0;
-  let currentPhraseIdx = 0;
+  let currentPhraseIdx = Math.floor(Math.random() * PHRASES.length);
   let bounceCooldown = 0;
   let feedbackPhraseTimer = 0;
 
-  const repeatOffset = new THREE.Vector2(0, 0);
+  const startAct = ACTS[actIdx];
+  const startActId = startAct.id;
+  applyStackOrder(startAct.mode);
+
+  const repeatOffset = new THREE.Vector2(Math.random(), Math.random());
   const repeatHistory = [];
   let repeatAngle = Math.random() * Math.PI * 2;
   let repeatAngVel = 0;
   let repeatTargetAngVel = (Math.random() - 0.5) * 0.42;
   let repeatTurnTimer = 3.5;
 
-  const pos = { x: 0, y: 0 };
-  const vel = { x: 1.085, y: -0.784 };
-  let lastStampPos = { x: 0, y: 0 };
+  const startIsDvd =
+    startActId === 'dvd' ||
+    startActId === 'trail' ||
+    startActId === 'hybrid-dvd-feedback-trail';
+  const pos = {
+    x: startIsDvd ? (Math.random() - 0.5) * viewWidth * 0.36 : 0,
+    y: startIsDvd ? (Math.random() - 0.5) * FRUSTUM_HEIGHT * 0.3 : 0,
+  };
+  const startDir = (Math.floor(Math.random() * 4) * 0.5 + 0.25) * Math.PI;
+  const vel = {
+    x: Math.cos(startDir) * 1.085,
+    y: Math.sin(startDir) * 0.784,
+  };
+  let lastStampPos = { x: pos.x, y: pos.y };
   const heroHistory = [];
 
   // Track handoff lock so each transition aligns once and glides smoothly
@@ -725,7 +740,7 @@ async function init() {
       heroHistory.push({ t: simTime - (HISTORY_LEN - 1 - i) * 0.016, x, y });
     }
   }
-  seedHeroHistory(0, 0);
+  seedHeroHistory(pos.x, pos.y);
 
   function sampleHistory(list, targetT, fallback) {
     if (list.length === 0) return fallback;
@@ -751,18 +766,45 @@ async function init() {
         layer.cfg.kind === 'outline' ? pair.outline : pair.fill;
     }
   }
+  setPhrase(currentPhraseIdx);
 
-  // Smoothly interpolated visual parameters
-  let repeatOpacity = 1.0;
-  let repeatEchoMix = 0.0;
-  let repeatZoom = 0.65;
-  let heroOpacity = 0.0;
-  let heroEchoMix = 1.0;
-  let heroScale = 1.0;
+  // Initialize visual parameters cleanly to match the randomly chosen starting act
+  let repeatOpacity = startAct.mode === 'repeat' ? 1.0 : 0.0;
+  let repeatEchoMix =
+    startActId === 'hybrid-repeat-echo'
+      ? 1.0
+      : startActId === 'hybrid-repeat-feedback'
+        ? 0.4
+        : 0.0;
+  let repeatZoom = startActId === 'hybrid-repeat-feedback' ? 0.72 : 0.65;
+  let heroOpacity = startAct.mode === 'hero' ? 1.0 : 0.0;
+  let heroEchoMix =
+    startActId === 'dvd'
+      ? 1.0
+      : startActId === 'trail'
+        ? 0.35
+        : startActId === 'hybrid-dvd-feedback-trail'
+          ? 0.5
+          : 0.0;
+  let heroScale =
+    startActId === 'feedback'
+      ? baseTextScale * 3.15
+      : startActId === 'hybrid-dvd-feedback-trail'
+        ? baseTextScale * 1.12
+        : baseTextScale;
   let heroTilt = 0.0;
-  let feedbackMix = 0.0;
-  let stampsOpacity = 0.0;
+  let feedbackMix =
+    startActId === 'feedback' || startActId === 'hybrid-repeat-feedback'
+      ? 1.0
+      : startActId === 'hybrid-dvd-feedback-trail'
+        ? 0.92
+        : 0.0;
+  let stampsOpacity =
+    startActId === 'trail' || startActId === 'hybrid-dvd-feedback-trail' ? 1.0 : 0.0;
   let cameraZoom = 1.0;
+  if (stampsOpacity > 0.5) {
+    spawnStamp(pos.x, pos.y, currentPhraseIdx, heroScale);
+  }
 
   let fbAccum = 0;
   const FB_STEP = 1 / 60;
